@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GAME_MODES, LIMITS } from '../config/gameRules.js'
+import { GAME_MODES, LIMITS, RACER_IDS } from '../config/gameRules.js'
 
 // All schemas are strict: unknown fields are rejected.
 
@@ -39,4 +39,8 @@ export const submitScoreSchema = z.strictObject({
 export const leaderboardQuerySchema = z.strictObject({
   mode: z.enum(GAME_MODES).default('classic'),
   limit: z.coerce.number().int().min(1).max(50).default(10),
+})
+
+export const updatePlayerSchema = z.strictObject({
+  selectedCar: z.enum(RACER_IDS, { error: 'Unknown racer' }),
 })

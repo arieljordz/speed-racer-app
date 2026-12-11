@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ENEMY, PLAYER } from '../config/gameConfig.js'
 import { CAR_MAPS, ENEMY_MODELS, SCENERY_MAPS } from './sprites.js'
 
-const PALETTE_KEYS = new Set(['.', 'B', 'D', 'S', 'W', 'T', 'K', 'L', 'R', 'G', 'H', 'N', 'F'])
+const PALETTE_KEYS = new Set(['.', 'B', 'D', 'S', 'A', 'P', 'Y', 'O', 'W', 'T', 'K', 'L', 'R', 'G', 'H', 'N', 'F'])
 
 function expectRectangular(map) {
   const width = map[0].length

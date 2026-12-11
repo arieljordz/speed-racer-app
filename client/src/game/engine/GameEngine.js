@@ -3,7 +3,8 @@ import { EnemyCar } from '../entities/EnemyCar.js'
 import { PlayerCar } from '../entities/PlayerCar.js'
 import { Road } from '../entities/Road.js'
 import { drawCrash, drawPopup, shakeOffset } from '../render/effects.js'
-import { ENEMY_MODELS, drawCar } from '../render/sprites.js'
+import { getRacer } from '../config/racers.js'
+import { ENEMY_MODELS, drawCar, drawRacer } from '../render/sprites.js'
 import { DifficultyManager } from '../systems/DifficultyManager.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { ScoreManager } from '../systems/ScoreManager.js'
@@ -49,6 +50,7 @@ export class GameEngine {
     onGameOver = () => {},
     random = Math.random,
     reducedMotion = false,
+    racerId,
     loopOptions = {},
   } = {}) {
     this.onStateChange = onStateChange
@@ -67,6 +69,7 @@ export class GameEngine {
     this.difficulty = new DifficultyManager()
     this.score = new ScoreManager()
     this.spawner = new SpawnManager({ random })
+    this.setRacer(racerId)
     this.spawnEnemy = this.spawnEnemy.bind(this)
     this.crash = null
     this.hudTimer = 0
@@ -98,6 +101,16 @@ export class GameEngine {
   /** Replace the callback that receives gameplay events (for sound). */
   setEventHandler(handler) {
     this.onEvent = handler ?? (() => {})
+  }
+
+  /**
+   * Chooses the player's racer (looks only; handling is the same for all).
+   * Unknown IDs fall back to the default racer.
+   */
+  setRacer(racerId) {
+    this.racer = getRacer(racerId)
+    this.spawner.setExcludedColors(this.racer.trafficAvoid)
+    this.render(1)
   }
 
   /** Turns screen shake off for players who prefer reduced motion. */
@@ -342,7 +355,7 @@ export class GameEngine {
     }
 
     const player = this.player
-    drawCar(ctx, 'player', COLORS.player, player.renderX(alpha), player.y, player.width, player.height)
+    drawRacer(ctx, this.racer, player.renderX(alpha), player.y, player.width, player.height)
 
     if (crash) {
       const progress = Math.min(1, crash.time / EFFECTS.crashDuration)

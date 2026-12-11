@@ -309,3 +309,18 @@ describe('GameEngine events and effects', () => {
     for (const enemy of activeEnemies(engine)) expect(ENEMY_MODELS).toContain(enemy.model)
   })
 })
+
+describe('player racer', () => {
+  it('uses the default racer, falls back for unknown IDs and filters traffic colours', () => {
+    const engine = new GameEngine({ loopOptions: { requestFrame: () => 1, cancelFrame: () => {} } })
+    expect(engine.racer.id).toBe('classic')
+
+    engine.setRacer('workhorse')
+    expect(engine.racer.name).toBe('Gus')
+    expect(engine.spawner.colors).not.toContain('#ffd23f')
+
+    engine.setRacer('mystery')
+    expect(engine.racer.id).toBe('classic')
+    expect(engine.spawner.colors).toContain('#ffd23f')
+  })
+})

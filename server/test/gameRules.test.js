@@ -2,7 +2,8 @@
 // it is deployed without the client. This test fails if the copies drift.
 import { describe, expect, it } from 'vitest'
 import { DIFFICULTY, ENEMY, ROAD, SCORE } from '../../client/src/game/config/gameConfig.js'
-import { RULES } from '../src/config/gameRules.js'
+import { RACER_IDS as CLIENT_RACER_IDS } from '../../client/src/game/config/racers.js'
+import { RACER_IDS, RULES } from '../src/config/gameRules.js'
 import { checkRunPlausibility } from '../src/services/scoreValidation.js'
 
 describe('server game rules', () => {
@@ -18,6 +19,10 @@ describe('server game rules', () => {
       minRowGap: ENEMY.minRowGap,
       firstRowGap: ENEMY.firstRowGap,
     })
+  })
+
+  it('know the same racers as the client', () => {
+    expect(RACER_IDS).toEqual([...CLIENT_RACER_IDS])
   })
 })
 
