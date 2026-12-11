@@ -1,8 +1,9 @@
-import { COLORS, ENEMY, WORLD } from '../config/gameConfig.js'
+import { COLORS, EFFECTS, ENEMY, WORLD } from '../config/gameConfig.js'
 import { EnemyCar } from '../entities/EnemyCar.js'
 import { PlayerCar } from '../entities/PlayerCar.js'
 import { Road } from '../entities/Road.js'
-import { drawCar } from '../render/carSprite.js'
+import { drawCrash, drawPopup, shakeOffset } from '../render/effects.js'
+import { ENEMY_MODELS, drawCar } from '../render/sprites.js'
 import { DifficultyManager } from '../systems/DifficultyManager.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { ScoreManager } from '../systems/ScoreManager.js'
@@ -14,6 +15,20 @@ export const GAME_STATE = {
   ready: 'ready',
   running: 'running',
   paused: 'paused',
+  // The run has ended and the crash is animating; no input is accepted.
+  crashing: 'crashing',
+  gameOver: 'gameOver',
+}
+
+/**
+ * Events reported through onEvent, for sound and haptics:
+ *   start, move, pass, crash, gameOver
+ */
+export const GAME_EVENT = {
+  start: 'start',
+  move: 'move',
+  pass: 'pass',
+  crash: 'crash',
   gameOver: 'gameOver',
 }
 
@@ -24,25 +39,31 @@ const HUD_INTERVAL = 0.1
 /**
  * Owns the simulation and drawing. Knows nothing about React: the UI talks
  * to it through methods (start, pause, resume, input) and receives updates
- * through the onStateChange, onHud and onGameOver callbacks.
+ * through the onStateChange, onHud, onEvent and onGameOver callbacks.
  */
 export class GameEngine {
   constructor({
     onStateChange = () => {},
     onHud = () => {},
+    onEvent = () => {},
     onGameOver = () => {},
     random = Math.random,
+    reducedMotion = false,
     loopOptions = {},
   } = {}) {
     this.onStateChange = onStateChange
     this.onHud = onHud
+    this.onEvent = onEvent
     this.onGameOver = onGameOver
+    this.random = random
+    this.reducedMotion = reducedMotion
 
     this.state = GAME_STATE.ready
     this.ctx = null
     this.player = new PlayerCar()
     this.road = new Road()
     this.enemies = Array.from({ length: ENEMY.poolSize }, () => new EnemyCar())
+    this.popups = Array.from({ length: EFFECTS.popupPoolSize }, () => ({ active: false, x: 0, y: 0, age: 0, text: '' }))
     this.difficulty = new DifficultyManager()
     this.score = new ScoreManager()
     this.spawner = new SpawnManager({ random })
@@ -73,6 +94,16 @@ export class GameEngine {
     this.onGameOver = handler ?? (() => {})
   }
 
+  /** Replace the callback that receives gameplay events (for sound). */
+  setEventHandler(handler) {
+    this.onEvent = handler ?? (() => {})
+  }
+
+  /** Turns screen shake off for players who prefer reduced motion. */
+  setReducedMotion(reducedMotion) {
+    this.reducedMotion = reducedMotion
+  }
+
   setState(state) {
     if (this.state === state) return
     this.state = state
@@ -84,6 +115,7 @@ export class GameEngine {
     this.player.reset()
     this.road.reset()
     for (const enemy of this.enemies) enemy.active = false
+    for (const popup of this.popups) popup.active = false
     this.difficulty.update(0)
     this.score.reset()
     this.spawner.reset()
@@ -98,6 +130,7 @@ export class GameEngine {
     this.resetRun()
     this.setState(GAME_STATE.running)
     this.emitHud(true)
+    this.onEvent(GAME_EVENT.start)
     this.loop.start()
   }
 
@@ -139,10 +172,11 @@ export class GameEngine {
   }
 
   /** Activates a pooled enemy car. Returns it, or null if the pool is full. */
-  spawnEnemy(lane, y, color = ENEMY.colors[0]) {
+  spawnEnemy(lane, y, color = ENEMY.colors[0], model) {
     const enemy = this.enemies.find((e) => !e.active)
     if (!enemy) return null
-    enemy.spawn(lane, y, color)
+    const chosen = model ?? ENEMY_MODELS[Math.floor(this.random() * ENEMY_MODELS.length) % ENEMY_MODELS.length]
+    enemy.spawn(lane, y, color, chosen)
     return enemy
   }
 
@@ -151,8 +185,16 @@ export class GameEngine {
   }
 
   update(dt) {
+    this.updatePopups(dt)
+    if (this.state === GAME_STATE.crashing) {
+      this.updateCrash(dt)
+      return
+    }
+
     this.input.update(dt)
-    this.input.consumeMoves((delta) => this.player.moveBy(delta))
+    this.input.consumeMoves((delta) => {
+      if (this.player.moveBy(delta)) this.onEvent(GAME_EVENT.move)
+    })
     this.player.update(dt)
 
     this.difficulty.update(this.distanceMeters)
@@ -169,13 +211,15 @@ export class GameEngine {
       enemy.update(dt, enemySpeed)
 
       if (boxesOverlap(playerBounds, enemy.getBounds())) {
-        this.endRun(enemy)
+        this.beginCrash(enemy)
         return
       }
       // Passed once its top edge is below the player's bottom edge.
       if (!enemy.passed && enemy.y > playerBottom) {
         enemy.passed = true
         this.score.addPassedCar()
+        this.showPopup(enemy.x, player.y + player.height / 2, `+${this.score.config.passBonus}`)
+        this.onEvent(GAME_EVENT.pass)
       }
       if (enemy.y > WORLD.height) enemy.active = false
     }
@@ -187,21 +231,51 @@ export class GameEngine {
     }
   }
 
-  endRun(enemy) {
+  showPopup(x, y, text) {
+    const popup = this.popups.find((p) => !p.active)
+    if (!popup) return
+    popup.active = true
+    popup.x = x
+    popup.y = y
+    popup.age = 0
+    popup.text = text
+  }
+
+  updatePopups(dt) {
+    for (const popup of this.popups) {
+      if (!popup.active) continue
+      popup.age += dt
+      if (popup.age >= EFFECTS.popupDuration) popup.active = false
+    }
+  }
+
+  beginCrash(enemy) {
     // Crash point: midway between the two cars, for the burst effect.
     this.crash = {
       x: (this.player.x + enemy.x) / 2,
       y: (this.player.y + enemy.y + enemy.height) / 2,
+      time: 0,
     }
-    // Freeze positions so the final frame shows exactly where they hit.
+    // Freeze positions so the wreck stays exactly where it happened.
     this.player.prevX = this.player.x
     for (const e of this.enemies) e.prevY = e.y
     this.road.prevDistance = this.road.distance
 
-    this.loop.stop()
     this.emitHud(true)
+    this.setState(GAME_STATE.crashing)
+    this.onEvent(GAME_EVENT.crash)
+  }
+
+  updateCrash(dt) {
+    this.crash.time += dt
+    if (this.crash.time >= EFFECTS.crashDuration) this.finishRun()
+  }
+
+  finishRun() {
+    this.loop.stop()
     this.setState(GAME_STATE.gameOver)
     this.render(1)
+    this.onEvent(GAME_EVENT.gameOver)
     this.onGameOver(this.result)
   }
 
@@ -245,31 +319,34 @@ export class GameEngine {
     if (!ctx) return
     ctx.fillStyle = COLORS.background
     ctx.fillRect(0, 0, WORLD.width, WORLD.height)
+
+    const crash = this.crash
+    const shaking = crash && !this.reducedMotion && this.state === GAME_STATE.crashing
+    if (shaking) {
+      const [dx, dy] = shakeOffset(crash.time)
+      ctx.save()
+      ctx.translate(dx, dy)
+    }
+
     this.road.draw(ctx, alpha)
 
     for (const enemy of this.enemies) {
       if (!enemy.active) continue
-      drawCar(ctx, enemy.color, enemy.x, enemy.renderY(alpha), enemy.width, enemy.height)
+      drawCar(ctx, enemy.model, enemy.color, enemy.x, enemy.renderY(alpha), enemy.width, enemy.height)
     }
 
     const player = this.player
-    drawCar(ctx, COLORS.player, player.renderX(alpha), player.y, player.width, player.height)
+    drawCar(ctx, 'player', COLORS.player, player.renderX(alpha), player.y, player.width, player.height)
 
-    if (this.crash) drawCrash(ctx, this.crash.x, this.crash.y)
+    if (crash) {
+      const progress = Math.min(1, crash.time / EFFECTS.crashDuration)
+      drawCrash(ctx, crash.x, crash.y, progress, crash.time)
+    }
+
+    for (const popup of this.popups) {
+      if (popup.active) drawPopup(ctx, popup)
+    }
+
+    if (shaking) ctx.restore()
   }
-}
-
-/** Simple pixel burst marking the collision point. */
-function drawCrash(ctx, x, y) {
-  const cx = Math.round(x)
-  const cy = Math.round(y)
-  ctx.fillStyle = COLORS.crashOuter
-  ctx.fillRect(cx - 10, cy - 2, 20, 4)
-  ctx.fillRect(cx - 2, cy - 10, 4, 20)
-  ctx.fillRect(cx - 7, cy - 7, 4, 4)
-  ctx.fillRect(cx + 3, cy - 7, 4, 4)
-  ctx.fillRect(cx - 7, cy + 3, 4, 4)
-  ctx.fillRect(cx + 3, cy + 3, 4, 4)
-  ctx.fillStyle = COLORS.crashInner
-  ctx.fillRect(cx - 4, cy - 4, 8, 8)
 }

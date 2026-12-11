@@ -30,6 +30,11 @@ export const ROAD = {
   edgeLineWidth: 2,
   kerbWidth: 6,
   kerbSegment: 12,
+  // Roadside trees and bushes: one possible item per side every
+  // scenerySpacing units of road.
+  scenerySpacing: 36,
+  treeChance: 0.4,
+  bushChance: 0.3,
 }
 
 export const PLAYER = {
@@ -92,6 +97,19 @@ export const ENEMY = {
   colors: ['#ff4d4d', '#ffd23f', '#3ddc84', '#ff8c1a', '#b57bff', '#f2f2f2'],
 }
 
+export const EFFECTS = {
+  // After a crash the game keeps animating for this long before the
+  // game-over screen appears.
+  crashDuration: 0.9,
+  // Screen shake at the moment of impact (skipped with reduced motion).
+  shakeAmplitude: 3,
+  shakeDuration: 0.35,
+  // "+10" popups when a car is passed.
+  popupDuration: 0.7,
+  popupRise: 18,
+  popupPoolSize: 8,
+}
+
 export const SCORE = {
   // Conversion used for the distance display and the score formula.
   unitsPerMeter: 8,
@@ -111,6 +129,9 @@ export const COLORS = {
   player: '#2ec4ff',
   crashOuter: '#ff8c1a',
   crashInner: '#ffe14d',
+  crashSmoke: '#3a3a3a',
+  popup: '#ffe14d',
+  popupShadow: '#000000',
 }
 
 /** X coordinate of the centre of a lane (0-based). */

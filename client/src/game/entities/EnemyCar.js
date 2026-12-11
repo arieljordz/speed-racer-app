@@ -1,8 +1,8 @@
 import { ENEMY, laneCenterX } from '../config/gameConfig.js'
 
 /**
- * An enemy car. Instances are pooled and reused (see SpawnManager), so
- * they are activated with spawn() rather than constructed per car.
+ * An enemy car. Instances are pooled and reused, so they are activated
+ * with spawn() rather than constructed per car.
  */
 export class EnemyCar {
   constructor(config = ENEMY) {
@@ -16,16 +16,18 @@ export class EnemyCar {
     this.y = 0
     this.prevY = 0
     this.color = config.colors[0]
+    this.model = 'sedan'
     this.passed = false
   }
 
-  spawn(lane, y, color) {
+  spawn(lane, y, color, model = 'sedan') {
     this.active = true
     this.lane = lane
     this.x = laneCenterX(lane)
     this.y = y
     this.prevY = y
     this.color = color
+    this.model = model
     this.passed = false
   }
 

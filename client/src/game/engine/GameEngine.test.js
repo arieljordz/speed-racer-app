@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DIFFICULTY, ENEMY, PLAYER, SCORE, WORLD } from '../config/gameConfig.js'
-import { GAME_STATE, GameEngine } from './GameEngine.js'
+import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, SCORE, WORLD } from '../config/gameConfig.js'
+import { ENEMY_MODELS } from '../render/sprites.js'
+import { GAME_EVENT, GAME_STATE, GameEngine } from './GameEngine.js'
 
 const STEP = 1 / 60
 
@@ -12,21 +13,29 @@ function createEngine({ random = () => 0.99 } = {}) {
   const onStateChange = vi.fn()
   const onHud = vi.fn()
   const onGameOver = vi.fn()
+  const onEvent = vi.fn()
   const engine = new GameEngine({
     onStateChange,
     onHud,
     onGameOver,
+    onEvent,
     random,
     // No real animation frames in tests; the test calls update() directly.
     loopOptions: { requestFrame: () => 1, cancelFrame: () => {} },
   })
-  return { engine, onStateChange, onHud, onGameOver }
+  return { engine, onStateChange, onHud, onGameOver, onEvent }
 }
 
+/** Advance the simulation while the game is running or animating a crash. */
 function run(engine, seconds) {
   const steps = Math.round(seconds / STEP)
-  for (let i = 0; i < steps && engine.state === GAME_STATE.running; i++) engine.update(STEP)
+  for (let i = 0; i < steps; i++) {
+    if (engine.state !== GAME_STATE.running && engine.state !== GAME_STATE.crashing) break
+    engine.update(STEP)
+  }
 }
+
+const events = (onEvent) => onEvent.mock.calls.map((c) => c[0])
 
 const activeEnemies = (engine) => engine.enemies.filter((e) => e.active)
 
@@ -181,8 +190,31 @@ describe('GameEngine collisions and game over', () => {
     // A car level with the player in the lane to the left.
     engine.spawnEnemy(PLAYER.startLane - 1, engine.player.y)
     engine.input.press('left', 'keyboard')
-    run(engine, 0.5)
+    run(engine, 2)
     expect(engine.state).toBe(GAME_STATE.gameOver)
+  })
+
+  it('animates the crash before showing game over', () => {
+    const { engine, onGameOver } = createEngine()
+    engine.start()
+    engine.spawnEnemy(engine.player.lane, engine.player.y - ENEMY.height - 2)
+    for (let i = 0; i < 30 && engine.state === GAME_STATE.running; i++) engine.update(STEP)
+    expect(engine.state).toBe(GAME_STATE.crashing)
+    expect(onGameOver).not.toHaveBeenCalled()
+
+    // Nothing moves while the crash plays out, and input is ignored.
+    const distance = engine.road.distance
+    const playerX = engine.player.x
+    engine.input.press('left', 'keyboard')
+    engine.togglePause()
+    run(engine, EFFECTS.crashDuration / 2)
+    expect(engine.state).toBe(GAME_STATE.crashing)
+    expect(engine.road.distance).toBe(distance)
+    expect(engine.player.x).toBe(playerX)
+
+    run(engine, EFFECTS.crashDuration)
+    expect(engine.state).toBe(GAME_STATE.gameOver)
+    expect(onGameOver).toHaveBeenCalledTimes(1)
   })
 
   it('ignores input and pause after game over', () => {
@@ -210,5 +242,54 @@ describe('GameEngine collisions and game over', () => {
     engine.returnToMenu()
     expect(engine.state).toBe(GAME_STATE.ready)
     expect(activeEnemies(engine)).toHaveLength(0)
+  })
+})
+
+describe('GameEngine events and effects', () => {
+  it('reports start, move, pass, crash and game over events', () => {
+    const { engine, onEvent } = createEngine()
+    engine.start()
+    expect(events(onEvent)).toEqual([GAME_EVENT.start])
+
+    engine.input.press('right', 'keyboard')
+    engine.input.release('right', 'keyboard')
+    engine.update(STEP)
+    expect(events(onEvent)).toContain(GAME_EVENT.move)
+
+    // Moving right again from the last lane is not a move.
+    onEvent.mockClear()
+    engine.input.press('right', 'keyboard')
+    engine.update(STEP)
+    expect(events(onEvent)).not.toContain(GAME_EVENT.move)
+    engine.input.release('right', 'keyboard')
+
+    engine.spawnEnemy(0, engine.player.y - ENEMY.height)
+    run(engine, 3)
+    expect(events(onEvent)).toContain(GAME_EVENT.pass)
+
+    engine.spawnEnemy(engine.player.lane, engine.player.y - ENEMY.height - 2)
+    run(engine, 3)
+    const all = events(onEvent)
+    expect(all.indexOf(GAME_EVENT.crash)).toBeLessThan(all.indexOf(GAME_EVENT.gameOver))
+  })
+
+  it('shows a score popup when a car is passed, then removes it', () => {
+    const { engine } = createEngine()
+    engine.start()
+    engine.spawnEnemy(PLAYER.startLane + 1, engine.player.y - ENEMY.height)
+    let shown = false
+    for (let i = 0; i < 240; i++) {
+      engine.update(STEP)
+      if (engine.popups.some((p) => p.active && p.text === `+${SCORE.passBonus}`)) shown = true
+    }
+    expect(shown).toBe(true)
+    expect(engine.popups.every((p) => !p.active)).toBe(true)
+  })
+
+  it('gives enemy cars a known model', () => {
+    const { engine } = createEngine({ random: () => 0.5 })
+    engine.start()
+    run(engine, 5)
+    for (const enemy of activeEnemies(engine)) expect(ENEMY_MODELS).toContain(enemy.model)
   })
 })

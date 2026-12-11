@@ -117,7 +117,8 @@ export class InputHandler {
         if (!event.repeat) this.press(direction, 'keyboard')
         return
       }
-      if (PAUSE_KEYS.has(event.code)) {
+      // A menu panel may already have handled the key (e.g. Esc = Back).
+      if (PAUSE_KEYS.has(event.code) && !event.defaultPrevented) {
         // Only claim Space/Escape when nothing else (e.g. a focused menu
         // button) should handle them.
         if (event.code === 'Space' && event.target?.tagName === 'BUTTON') return

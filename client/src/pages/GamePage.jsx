@@ -1,53 +1,157 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { GameCanvas } from '../components/GameCanvas.jsx'
 import { GameHUD } from '../components/GameHUD.jsx'
 import { GameOver } from '../components/GameOver.jsx'
+import { HighScores } from '../components/HighScores.jsx'
+import { HowToPlay } from '../components/HowToPlay.jsx'
 import { MainMenu } from '../components/MainMenu.jsx'
 import { MobileControls } from '../components/MobileControls.jsx'
 import { PauseOverlay } from '../components/PauseOverlay.jsx'
-import { GAME_STATE } from '../game/engine/GameEngine.js'
+import { SettingsPanel } from '../components/SettingsPanel.jsx'
+import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
-import { useIsTouchDevice } from '../hooks/useIsTouchDevice.js'
-import { loadProgress, recordScore } from '../services/localProgress.js'
+import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
+import { useSettings } from '../hooks/useSettings.js'
+import { AudioService } from '../services/audio.js'
+import { loadProgress, recordRun } from '../services/localProgress.js'
+
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
+
+const PANEL = { howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings' }
 
 export function GamePage() {
-  const [bestScore, setBestScore] = useState(() => loadProgress().bestScore)
+  const [audio] = useState(() => new AudioService())
+  const [settings, setSetting] = useSettings()
+  const [scores, setScores] = useState(() => {
+    const { bestScore, topScores } = loadProgress()
+    return { bestScore, topScores }
+  })
   const [lastRun, setLastRun] = useState(null)
+  // A menu panel opened from the start or pause screen. It remembers the
+  // engine state it was opened in, so it disappears if the state changes
+  // (e.g. the game is resumed with the keyboard).
+  const [panel, setPanel] = useState(null)
+  const isTouch = useIsTouchDevice()
+  const reducedMotion = usePrefersReducedMotion()
 
-  const { engine, gameState, hud } = useGameEngine({
+  const { engine, gameState, stateSerial, hud } = useGameEngine({
+    reducedMotion,
+    onEvent: (type) => {
+      if (type === GAME_EVENT.crash) {
+        audio.play('crash')
+        if (settings.vibration && canVibrate) navigator.vibrate(150)
+      } else if (type !== GAME_EVENT.gameOver) {
+        audio.play(type)
+      }
+    },
     onGameOver: (result) => {
-      const { bestScore: best, isNewBest } = recordScore(result.score)
-      setBestScore(best)
-      setLastRun({ result, isNewBest })
+      const outcome = recordRun(result)
+      setScores({ bestScore: outcome.bestScore, topScores: outcome.topScores })
+      setLastRun({ result, isNewBest: outcome.isNewBest, rank: outcome.rank })
+      audio.play(outcome.isNewBest ? 'newBest' : 'gameOver')
     },
   })
-  const isTouch = useIsTouchDevice()
 
-  const inRun = gameState === GAME_STATE.running || gameState === GAME_STATE.paused
+  // Keep the audio service in step with settings and the game state.
+  useEffect(() => {
+    audio.setSfxEnabled(settings.sound)
+    audio.setMusicEnabled(settings.music)
+  }, [audio, settings.sound, settings.music])
+
+  useEffect(() => {
+    if (gameState === GAME_STATE.running && settings.music) audio.startMusic()
+    else audio.stopMusic()
+  }, [audio, gameState, settings.music])
+
+  // Browsers only allow audio after a user gesture: unlock on the first one.
+  useEffect(() => {
+    const unlock = () => audio.unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      audio.stopMusic()
+    }
+  }, [audio])
+
+  const openPanel = (name) => {
+    audio.play('select')
+    setPanel({ name, serial: stateSerial })
+  }
+  const closePanel = () => {
+    audio.play('select')
+    setPanel(null)
+  }
+  const activePanel = panel && panel.serial === stateSerial ? panel.name : null
+
+  const start = () => {
+    audio.unlock()
+    setPanel(null)
+    engine.start()
+  }
+  const resume = () => {
+    audio.unlock()
+    engine.resume()
+  }
+  const toMenu = () => {
+    audio.play('select')
+    engine.returnToMenu()
+  }
+
+  const showHud = gameState !== GAME_STATE.ready
+  const settingsPanel = (
+    <SettingsPanel settings={settings} onChange={setSetting} canVibrate={canVibrate} onBack={closePanel} />
+  )
+
+  let overlay = null
+  if (gameState === GAME_STATE.ready) {
+    if (activePanel === PANEL.howToPlay) overlay = <HowToPlay isTouch={isTouch} onBack={closePanel} />
+    else if (activePanel === PANEL.highScores) overlay = <HighScores topScores={scores.topScores} onBack={closePanel} />
+    else if (activePanel === PANEL.settings) overlay = settingsPanel
+    else
+      overlay = (
+        <MainMenu
+          bestScore={scores.bestScore}
+          onStart={start}
+          onHowToPlay={() => openPanel(PANEL.howToPlay)}
+          onHighScores={() => openPanel(PANEL.highScores)}
+          onSettings={() => openPanel(PANEL.settings)}
+        />
+      )
+  } else if (gameState === GAME_STATE.paused) {
+    overlay =
+      activePanel === PANEL.settings ? (
+        settingsPanel
+      ) : (
+        <PauseOverlay onResume={resume} onSettings={() => openPanel(PANEL.settings)} onQuit={toMenu} />
+      )
+  } else if (gameState === GAME_STATE.gameOver && lastRun) {
+    overlay = (
+      <GameOver
+        result={lastRun.result}
+        bestScore={scores.bestScore}
+        isNewBest={lastRun.isNewBest}
+        rank={lastRun.rank}
+        onRestart={start}
+        onMenu={toMenu}
+      />
+    )
+  }
 
   return (
     <main className="game-layout" data-touch={isTouch ? '' : undefined}>
       <GameCanvas engine={engine}>
-        {gameState !== GAME_STATE.ready && (
+        {showHud && (
           <GameHUD
             score={hud.score}
-            best={bestScore}
+            best={scores.bestScore}
             speed={hud.speed}
-            showPause={inRun}
+            showPause={gameState === GAME_STATE.running}
             onPause={() => engine.pause()}
           />
         )}
-        {gameState === GAME_STATE.ready && <MainMenu isTouch={isTouch} bestScore={bestScore} onStart={() => engine.start()} />}
-        {gameState === GAME_STATE.paused && <PauseOverlay onResume={() => engine.resume()} />}
-        {gameState === GAME_STATE.gameOver && lastRun && (
-          <GameOver
-            result={lastRun.result}
-            bestScore={bestScore}
-            isNewBest={lastRun.isNewBest}
-            onRestart={() => engine.start()}
-            onMenu={() => engine.returnToMenu()}
-          />
-        )}
+        {overlay}
       </GameCanvas>
       {isTouch && <MobileControls input={engine.input} />}
     </main>

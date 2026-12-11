@@ -172,3 +172,14 @@ describe('InputHandler keyboard', () => {
     expect(target.count()).toBe(0)
   })
 })
+
+describe('InputHandler pause keys and menus', () => {
+  it('does not pause when a menu already handled the key', () => {
+    const onPause = vi.fn()
+    const input = createInput({ onPause })
+    const target = createTarget()
+    input.attachKeyboard(target)
+    target.dispatch('keydown', { code: 'Escape', defaultPrevented: true })
+    expect(onPause).not.toHaveBeenCalled()
+  })
+})

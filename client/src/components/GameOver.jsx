@@ -1,17 +1,23 @@
-export function GameOver({ result, bestScore, isNewBest, onRestart, onMenu }) {
+export function GameOver({ result, bestScore, isNewBest, rank, onRestart, onMenu }) {
   return (
     <section
       aria-labelledby="game-over-title"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/75 p-4 font-mono text-white uppercase"
+      className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/75 p-4 font-mono text-white uppercase"
     >
       <h2 id="game-over-title" className="text-2xl font-bold tracking-widest text-red-400 [text-shadow:2px_2px_0_#000]">
         Game Over
       </h2>
 
-      {isNewBest && (
+      {isNewBest ? (
         <p className="rounded bg-yellow-300 px-3 py-1 text-sm font-bold tracking-widest text-black motion-safe:animate-pulse" role="status">
           New best!
         </p>
+      ) : (
+        rank && (
+          <p className="text-sm tracking-widest text-yellow-300" role="status">
+            #{rank} on your high scores
+          </p>
+        )
       )}
 
       <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm">
@@ -25,15 +31,11 @@ export function GameOver({ result, bestScore, isNewBest, onRestart, onMenu }) {
         <dd className="text-right tabular-nums">{bestScore}</dd>
       </dl>
 
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-stretch gap-2">
         <button type="button" autoFocus onClick={onRestart} className="menu-button">
           Restart
         </button>
-        <button
-          type="button"
-          onClick={onMenu}
-          className="min-h-11 px-4 text-sm tracking-widest text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
+        <button type="button" onClick={onMenu} className="menu-button-secondary">
           Main menu
         </button>
       </div>

@@ -82,9 +82,20 @@ body {
   }
 }
 
+/* Menu panels may scroll on very small screens. */
+.overlay-panel {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
 @layer components {
   .menu-button {
-    @apply min-h-12 min-w-36 rounded border-2 border-yellow-300 bg-yellow-300 px-6 py-2 text-lg font-bold tracking-widest text-black uppercase;
+    @apply min-h-12 min-w-32 rounded border-2 border-yellow-300 bg-yellow-300 px-5 py-2 text-lg font-bold tracking-widest text-black uppercase;
     @apply hover:bg-yellow-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white;
+  }
+
+  .menu-button-secondary {
+    @apply min-h-11 min-w-32 rounded border-2 border-white/40 bg-black/40 px-4 py-1.5 text-sm font-bold tracking-widest text-white uppercase;
+    @apply hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-yellow-300;
   }
 }

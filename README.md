@@ -3,9 +3,16 @@
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
 Dodge traffic across three lanes; the road keeps getting faster.
 
-**Status:** Phases 1 and 2 done: a complete Classic run with traffic,
-collisions, scoring, rising difficulty, game over, restart and a locally
-saved best score. Phase 3 (menus, sound, visual polish) is next.
+**Status:** Phases 1–3 done: a complete Classic mode with traffic,
+collisions, scoring, rising difficulty, a main menu (How to Play, High
+Scores, Settings), chiptune sound effects and music, pixel-art cars and
+scenery, and crash and score effects. Phase 4 (installable PWA, offline
+play) is next.
+
+All art and audio are original and generated in code: sprites are drawn
+from character maps and sounds are synthesized with the Web Audio API.
+Best score, the top five runs and settings are stored in the browser's
+`localStorage`.
 
 **Scoring:** 1 point per meter travelled + 10 points per car passed.
 

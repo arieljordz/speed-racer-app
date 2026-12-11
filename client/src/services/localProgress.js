@@ -1,8 +1,16 @@
-// Guest progress kept in browser storage. The key is versioned so a
-// future format change can migrate or discard old data safely.
+// Guest progress kept in browser storage: best score, the local top
+// scores and settings. The key is versioned so a future format change can
+// migrate or discard old data safely. Every field is validated on load, so
+// missing, corrupt or outdated data falls back to defaults.
 export const STORAGE_KEY = 'retro-racing:v1'
 
-const DEFAULTS = Object.freeze({ bestScore: 0 })
+export const TOP_SCORES_LIMIT = 5
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  sound: true,
+  music: true,
+  vibration: true,
+})
 
 /** Returns window.localStorage, or null if it is unavailable or blocked. */
 function defaultStorage() {
@@ -14,40 +22,105 @@ function defaultStorage() {
   }
 }
 
-function isValidScore(value) {
+function isCount(value) {
   return Number.isSafeInteger(value) && value >= 0
 }
 
-/**
- * Reads saved progress. Missing, corrupt or invalid data falls back to
- * defaults instead of throwing.
- * @returns {{ bestScore: number }}
- */
-export function loadProgress(storage = defaultStorage()) {
-  if (!storage) return { ...DEFAULTS }
+function validEntry(entry) {
+  return (
+    entry !== null &&
+    typeof entry === 'object' &&
+    isCount(entry.score) &&
+    isCount(entry.distance) &&
+    Number.isFinite(entry.date)
+  )
+}
+
+function readSettings(raw) {
+  const settings = { ...DEFAULT_SETTINGS }
+  if (raw && typeof raw === 'object') {
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (typeof raw[key] === 'boolean') settings[key] = raw[key]
+    }
+  }
+  return settings
+}
+
+function readRaw(storage) {
+  if (!storage) return null
   try {
     const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULTS }
-    const data = JSON.parse(raw)
-    return {
-      bestScore: isValidScore(data?.bestScore) ? data.bestScore : DEFAULTS.bestScore,
-    }
+    return raw ? JSON.parse(raw) : null
   } catch {
-    return { ...DEFAULTS }
+    return null
   }
 }
 
 /**
- * Saves a score if it beats the stored best.
- * @returns {{ bestScore: number, isNewBest: boolean }}
+ * @returns {{ bestScore: number, topScores: Array<{ score: number, distance: number, date: number }>, settings: typeof DEFAULT_SETTINGS }}
  */
-export function recordScore(score, storage = defaultStorage()) {
-  const { bestScore } = loadProgress(storage)
-  if (!isValidScore(score) || score <= bestScore) return { bestScore, isNewBest: false }
-  try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify({ bestScore: score }))
-  } catch {
-    // Storage full or blocked: keep the best score for this session only.
+export function loadProgress(storage = defaultStorage()) {
+  const data = readRaw(storage)
+  const obj = data && typeof data === 'object' ? data : {}
+
+  const topScores = Array.isArray(obj.topScores)
+    ? obj.topScores
+        .filter(validEntry)
+        .map(({ score, distance, date }) => ({ score, distance, date }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, TOP_SCORES_LIMIT)
+    : []
+  const storedBest = isCount(obj.bestScore) ? obj.bestScore : 0
+
+  return {
+    bestScore: Math.max(storedBest, topScores[0]?.score ?? 0),
+    topScores,
+    settings: readSettings(obj.settings),
   }
-  return { bestScore: score, isNewBest: true }
+}
+
+function saveProgress(progress, storage) {
+  try {
+    storage?.setItem(STORAGE_KEY, JSON.stringify(progress))
+    return true
+  } catch {
+    // Storage full or blocked: keep values for this session only.
+    return false
+  }
+}
+
+/**
+ * Records a finished run: updates the best score and the top-scores table.
+ * @param {{ score: number, distance: number }} run
+ * @returns {{ bestScore: number, isNewBest: boolean, rank: number | null, topScores: Array }}
+ *   rank is the 1-based position in the top scores, or null if it missed.
+ */
+export function recordRun(run, storage = defaultStorage(), now = Date.now()) {
+  const progress = loadProgress(storage)
+  if (!isCount(run?.score) || !isCount(run?.distance)) {
+    return { bestScore: progress.bestScore, isNewBest: false, rank: null, topScores: progress.topScores }
+  }
+
+  const entry = { score: run.score, distance: run.distance, date: now }
+  // A new run ranks below equal older scores.
+  const insertAt = progress.topScores.findIndex((e) => run.score > e.score)
+  const topScores = [...progress.topScores]
+  topScores.splice(insertAt === -1 ? topScores.length : insertAt, 0, entry)
+  topScores.length = Math.min(topScores.length, TOP_SCORES_LIMIT)
+  const index = topScores.indexOf(entry)
+
+  const isNewBest = run.score > progress.bestScore
+  const bestScore = Math.max(progress.bestScore, run.score)
+  // Only write when something changed.
+  if (index !== -1 || isNewBest) saveProgress({ ...progress, bestScore, topScores }, storage)
+
+  return { bestScore, isNewBest, rank: index === -1 ? null : index + 1, topScores }
+}
+
+/** Saves settings, keeping scores untouched. Returns the cleaned settings. */
+export function saveSettings(settings, storage = defaultStorage()) {
+  const progress = loadProgress(storage)
+  const cleaned = readSettings(settings)
+  saveProgress({ ...progress, settings: cleaned }, storage)
+  return cleaned
 }
