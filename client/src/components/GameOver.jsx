@@ -1,4 +1,19 @@
-export function GameOver({ result, bestScore, isNewBest, rank, onRestart, onMenu }) {
+const SYNC_MESSAGES = {
+  posting: 'Posting score…',
+  queued: "Can't reach the server: score will post later",
+  signedOut: 'Sign in to post scores globally',
+}
+
+function syncMessage(sync) {
+  if (!sync) return null
+  if (sync.status === 'posted') return sync.rank ? `Global rank #${sync.rank}` : 'Score posted'
+  if (sync.status === 'rejected') return `Not posted: ${sync.message}`
+  if (sync.status === 'queued' && sync.unauthorized) return 'Sign in again to post this score'
+  return SYNC_MESSAGES[sync.status] ?? null
+}
+
+export function GameOver({ result, bestScore, isNewBest, rank, sync, onRestart, onMenu }) {
+  const onlineMessage = syncMessage(sync)
   return (
     <section
       aria-labelledby="game-over-title"
@@ -30,6 +45,12 @@ export function GameOver({ result, bestScore, isNewBest, rank, onRestart, onMenu
         <dt className="text-white/70">Best</dt>
         <dd className="text-right tabular-nums">{bestScore}</dd>
       </dl>
+
+      {onlineMessage && (
+        <p className="max-w-full text-center text-xs tracking-wider text-sky-300 normal-case" role="status" aria-live="polite">
+          {onlineMessage}
+        </p>
+      )}
 
       <div className="flex flex-col items-stretch gap-2">
         <button type="button" autoFocus onClick={onRestart} className="menu-button">

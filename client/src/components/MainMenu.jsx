@@ -1,4 +1,4 @@
-export function MainMenu({ bestScore, onStart, onHowToPlay, onHighScores, onSettings }) {
+export function MainMenu({ bestScore, onStart, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
   return (
     <section
       aria-labelledby="main-menu-title"
@@ -31,7 +31,15 @@ export function MainMenu({ bestScore, onStart, onHowToPlay, onHighScores, onSett
         <button type="button" onClick={onSettings} className="menu-button-secondary">
           Settings
         </button>
+        {onAccount && (
+          <button type="button" onClick={onAccount} className="menu-button-secondary">
+            {username ? 'Account' : 'Sign in'}
+          </button>
+        )}
       </nav>
+      {username && (
+        <p className="max-w-full truncate text-xs tracking-widest text-white/60 normal-case">Playing as {username}</p>
+      )}
     </section>
   )
 }

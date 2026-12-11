@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AccountPanel } from '../components/AccountPanel.jsx'
 import { GameCanvas } from '../components/GameCanvas.jsx'
 import { GameHUD } from '../components/GameHUD.jsx'
 import { GameOver } from '../components/GameOver.jsx'
@@ -11,15 +12,18 @@ import { SettingsPanel } from '../components/SettingsPanel.jsx'
 import { UpdatePrompt } from '../components/UpdatePrompt.jsx'
 import { canShowPwaNotice } from '../pwa/updatePolicy.js'
 import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
+import { useAccount } from '../hooks/useAccount.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
 import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
 import { useSettings } from '../hooks/useSettings.js'
+import { api } from '../services/api.js'
 import { AudioService } from '../services/audio.js'
 import { loadProgress, recordRun } from '../services/localProgress.js'
+import { submitRun } from '../services/scoreSync.js'
 
 const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 
-const PANEL = { howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings' }
+const PANEL = { howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings', account: 'account' }
 
 export function GamePage() {
   const [audio] = useState(() => new AudioService())
@@ -35,6 +39,23 @@ export function GamePage() {
   const [panel, setPanel] = useState(null)
   const isTouch = useIsTouchDevice()
   const reducedMotion = usePrefersReducedMotion()
+  const account = useAccount(api)
+  // Counts runs so a slow score upload cannot update a later run's screen.
+  const runCounter = useRef(0)
+
+  // Posts a finished run to the global leaderboard when signed in.
+  const postRun = async (result, runId) => {
+    const session = account.session
+    if (!account.isConfigured) return
+    if (!session) {
+      setLastRun((run) => (run?.id === runId ? { ...run, sync: { status: 'signedOut' } } : run))
+      return
+    }
+    setLastRun((run) => (run?.id === runId ? { ...run, sync: { status: 'posting' } } : run))
+    const sync = await submitRun(result, { api, session })
+    setLastRun((run) => (run?.id === runId ? { ...run, sync } : run))
+    account.sync()
+  }
 
   const { engine, gameState, stateSerial, hud } = useGameEngine({
     reducedMotion,
@@ -49,8 +70,10 @@ export function GamePage() {
     onGameOver: (result) => {
       const outcome = recordRun(result)
       setScores({ bestScore: outcome.bestScore, topScores: outcome.topScores })
-      setLastRun({ result, isNewBest: outcome.isNewBest, rank: outcome.rank })
+      const id = ++runCounter.current
+      setLastRun({ id, result, isNewBest: outcome.isNewBest, rank: outcome.rank, sync: null })
       audio.play(outcome.isNewBest ? 'newBest' : 'gameOver')
+      postRun(result, id)
     },
   })
 
@@ -109,7 +132,9 @@ export function GamePage() {
   let overlay = null
   if (gameState === GAME_STATE.ready) {
     if (activePanel === PANEL.howToPlay) overlay = <HowToPlay isTouch={isTouch} onBack={closePanel} />
-    else if (activePanel === PANEL.highScores) overlay = <HighScores topScores={scores.topScores} onBack={closePanel} />
+    else if (activePanel === PANEL.highScores)
+      overlay = <HighScores topScores={scores.topScores} api={api} session={account.session} onBack={closePanel} />
+    else if (activePanel === PANEL.account) overlay = <AccountPanel account={account} onBack={closePanel} />
     else if (activePanel === PANEL.settings) overlay = settingsPanel
     else
       overlay = (
@@ -119,6 +144,8 @@ export function GamePage() {
           onHowToPlay={() => openPanel(PANEL.howToPlay)}
           onHighScores={() => openPanel(PANEL.highScores)}
           onSettings={() => openPanel(PANEL.settings)}
+          onAccount={account.isConfigured ? () => openPanel(PANEL.account) : undefined}
+          username={account.user?.username}
         />
       )
   } else if (gameState === GAME_STATE.paused) {
@@ -135,6 +162,7 @@ export function GamePage() {
         bestScore={scores.bestScore}
         isNewBest={lastRun.isNewBest}
         rank={lastRun.rank}
+        sync={lastRun.sync}
         onRestart={start}
         onMenu={toMenu}
       />

@@ -372,6 +372,10 @@ Security requirements:
 - Validate score submissions and apply reasonable anti-abuse checks (for
   example, reject scores that are impossible for the reported duration).
 - Never expose database credentials or JWT secrets in frontend code.
+- The server checks scores against its own copy of the game rules in
+  `server/src/config/gameRules.js`. When speed, scoring or traffic
+  values change in `gameConfig.js`, update that file too;
+  `server/test/gameRules.test.js` fails until they match.
 - Do not add authentication to the MVP unless requested.
 
 For guest mode, store settings and best score in `localStorage` under a
@@ -461,7 +465,8 @@ Keep this section current as scripts are added.
 ```text
 # client/ (scaffolded)
 npm install
-npm run dev          # Vite dev server on http://localhost:5173
+npm run dev          # Vite dev server on http://localhost:5173 (offline only)
+npm run dev:online   # same, with VITE_API_URL=http://localhost:4000 (.env.online)
 npm run build        # production build
 npm run preview      # serve the production build (use for PWA/offline checks)
 npm test             # Vitest, single run
@@ -473,16 +478,26 @@ npm run icons        # regenerate PWA icons in public/icons/
 # First Playwright run on a machine:
 npx playwright install chromium
 
-# server/ (planned, Phase 5)
+# server/
 npm install
-npm run dev
-npm test
+npm run dev:memory   # API on :4000 with a throwaway in-memory MongoDB
+npm run dev          # API on :4000 using MONGODB_URI from server/.env (watch mode)
+npm start            # production start
+npm test             # Vitest + supertest + in-memory MongoDB
+npm run lint         # oxlint
 ```
 
+Online features are optional. The client only shows accounts and the
+global leaderboard when `VITE_API_URL` is set at build time; see
+`client/.env.example` and `server/.env.example`. The in-memory MongoDB
+version is pinned in `server/package.json` (`config.mongodbMemoryServer`)
+because newer Windows builds of `mongod` failed to start on this machine.
+
 The Claude desktop app's browser preview can start the client from
-`.claude/launch.json`: `client` (dev server) or `client-preview`
+`.claude/launch.json`: `client` (dev server), `client-preview`
 (production build on port 4173, which has the service worker; run
-`npm run build` first).
+`npm run build` first), `client-online` (dev server talking to the local
+API) and `api-memory` (the API with an in-memory database).
 
 The service worker is only active in the production build, so test PWA
 and offline behavior with `npm run build` then `npm run preview`.
