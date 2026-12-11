@@ -15,7 +15,7 @@ export function createApp(config) {
     cors({
       // Only the known frontend origins may call the API from a browser.
       origin: (origin, callback) => callback(null, !origin || config.corsOrigins.includes(origin)),
-      methods: ['GET', 'POST'],
+      methods: ['GET', 'POST', 'PATCH'],
       allowedHeaders: ['Content-Type', 'Authorization'],
       maxAge: 600,
     }),

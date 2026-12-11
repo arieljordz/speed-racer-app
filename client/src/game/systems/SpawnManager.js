@@ -24,6 +24,7 @@ export class SpawnManager {
     this.random = random
     this.prevBlocked = new Array(ROAD.laneCount).fill(false)
     this.rowBlocked = new Array(ROAD.laneCount).fill(false)
+    this.colors = config.colors
     this.reset()
   }
 
@@ -32,6 +33,16 @@ export class SpawnManager {
     this.travel = 0
     this.nextGap = this.config.firstRowGap
     this.prevBlocked.fill(false)
+    this.lastColor = -1
+  }
+
+  /**
+   * Keeps traffic from using colours that look like the player's racer.
+   * At least two colours always remain, so neighbouring cars still differ.
+   */
+  setExcludedColors(excluded = []) {
+    const allowed = this.config.colors.filter((color) => !excluded.includes(color))
+    this.colors = allowed.length >= 2 ? allowed : this.config.colors
     this.lastColor = -1
   }
 
@@ -81,7 +92,7 @@ export class SpawnManager {
   }
 
   nextColor() {
-    const { colors } = this.config
+    const colors = this.colors
     // Avoid the same colour twice in a row so neighbouring cars stand out.
     let index = Math.floor(this.random() * colors.length)
     if (index === this.lastColor) index = (index + 1) % colors.length

@@ -4,6 +4,11 @@
 
 export const GAME_MODES = ['classic']
 
+// Selectable racer IDs (client/src/game/config/racers.js). Racers only
+// change looks, so they play no part in score checks; the list is used to
+// validate Player.selectedCar.
+export const RACER_IDS = ['classic', 'workhorse', 'coupe', 'veteran']
+
 export const RULES = {
   unitsPerMeter: 8,
   passBonus: 10,

@@ -5,6 +5,7 @@ import {
   TOP_SCORES_LIMIT,
   loadProgress,
   recordRun,
+  saveRacer,
   saveSettings,
 } from './localProgress.js'
 
@@ -26,7 +27,7 @@ const throwingStorage = {
   },
 }
 
-const EMPTY = { bestScore: 0, topScores: [], settings: { ...DEFAULT_SETTINGS } }
+const EMPTY = { bestScore: 0, topScores: [], settings: { ...DEFAULT_SETTINGS }, racerId: 'classic' }
 const run = (score, distance = score) => ({ score, distance })
 
 describe('loadProgress', () => {
@@ -133,5 +134,33 @@ describe('saveSettings', () => {
   it('cleans invalid values', () => {
     const storage = memoryStorage()
     expect(saveSettings({ sound: 'no', extra: 1 }, storage)).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+describe('saveRacer', () => {
+  it('saves the racer without touching scores or settings', () => {
+    const storage = memoryStorage()
+    recordRun(run(300), storage)
+    saveSettings({ ...DEFAULT_SETTINGS, music: false }, storage)
+    expect(saveRacer('coupe', storage)).toBe('coupe')
+    const progress = loadProgress(storage)
+    expect(progress).toMatchObject({ bestScore: 300, racerId: 'coupe' })
+    expect(progress.settings.music).toBe(false)
+  })
+
+  it('keeps the racer when recording runs', () => {
+    const storage = memoryStorage()
+    saveRacer('veteran', storage)
+    recordRun(run(50), storage)
+    expect(loadProgress(storage).racerId).toBe('veteran')
+  })
+
+  it('falls back to the default racer for unknown or invalid IDs', () => {
+    const storage = memoryStorage()
+    expect(saveRacer('mystery', storage)).toBe('classic')
+    for (const racerId of ['mystery', 42, null, '']) {
+      const stored = memoryStorage({ [STORAGE_KEY]: JSON.stringify({ racerId }) })
+      expect(loadProgress(stored).racerId).toBe('classic')
+    }
   })
 })

@@ -374,8 +374,10 @@ Security requirements:
 - Never expose database credentials or JWT secrets in frontend code.
 - The server checks scores against its own copy of the game rules in
   `server/src/config/gameRules.js`. When speed, scoring or traffic
-  values change in `gameConfig.js`, update that file too;
-  `server/test/gameRules.test.js` fails until they match.
+  values change in `gameConfig.js`, or racers are added to
+  `client/src/game/config/racers.js`, update that file too;
+  `server/test/gameRules.test.js` fails until they match. Racer IDs are
+  saved and synced (`Player.selectedCar`), so never rename or reuse one.
 - Do not add authentication to the MVP unless requested.
 
 For guest mode, store settings and best score in `localStorage` under a

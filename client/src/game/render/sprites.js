@@ -6,20 +6,25 @@
 // Palette keys:
 //   B body   D body shade   S stripe   W glass   T tyre   K dark trim
 //   L headlight   R tail light
+//   A accent   P patch   Y roof light   O roundel (racers only)
 //   G leaf   H leaf highlight   N leaf shadow   F flower
 
 export const CAR_MAPS = {
-  // Player: low sports car with a racing stripe and rear spoiler.
-  player: [
+  // --- Racers (the player's car; see config/racers.js) ---
+  // Every racer carries a white roof roundel (O, framed by dark trim) that
+  // traffic never has, so your own car is easy to spot.
+
+  // Nova: low sports car with a centre stripe, star flecks and a spoiler.
+  nova: [
     '...LBBL...',
     '..BBSSBB..',
-    'TTBBSSBBTT',
+    'TTBASSABTT',
     'TTBDSSDBTT',
     '.BBWWWWBB.',
     '.BWWWWWWB.',
     '.BBBSSBBB.',
-    '.BDBSSBDB.',
-    '.BDBSSBDB.',
+    '.BDKOOKDB.',
+    '.BDKOOKDB.',
     '.BBBSSBBB.',
     '.BBWWWWBB.',
     'TTBBSSBBTT',
@@ -28,6 +33,66 @@ export const CAR_MAPS = {
     'KKKKKKKKKK',
     '.RK....KR.',
   ],
+  // Gus: boxy pickup with a roof light bar, a tool bed and patched panels.
+  gus: [
+    '.LBBBBBBL.',
+    '.BBBBBBBB.',
+    'TBBBBPPBBT',
+    'TBDDDDDDBT',
+    '.BWWWWWWB.',
+    '.BYYYYYYB.',
+    '.BBKOOKBB.',
+    '.BBKOOKBB.',
+    '.BAAAAAAB.',
+    '.BAKKKKAB.',
+    'TBAKDDKABT',
+    'TBAKKKKABT',
+    '.BAAAAAAB.',
+    '.PPBBBBBB.',
+    '.RBBBBBBR.',
+    '..KKKKKK..',
+  ],
+  // Vega: rounded coupe with twin pinstripes and a tapered tail.
+  vega: [
+    '...LBBL...',
+    '..BBBBBB..',
+    'TBSBBBBSBT',
+    'TBSDDDDSBT',
+    '.BSWWWWSB.',
+    '.BWWWWWWB.',
+    '.BSBBBBSB.',
+    '.BSKOOKSB.',
+    '.BSKOOKSB.',
+    '.BSBBBBSB.',
+    '.BSWWWWSB.',
+    'TBSBBBBSBT',
+    'TBBDDDDBBT',
+    '..BBBBBB..',
+    '..RBBBBR..',
+    '...BBBB...',
+  ],
+  // Ironsides: long-hood muscle car with twin stripes, hood scoops and a
+  // gold roof band.
+  ironsides: [
+    '.LBBBBBBL.',
+    '.BBSBBSBB.',
+    'TBBSKKSBBT',
+    'TBBSKKSBBT',
+    '.BBSBBSBB.',
+    '.BDSDDSDB.',
+    '.BWWWWWWB.',
+    '.BAAAAAAB.',
+    '.BBKOOKBB.',
+    '.BBKOOKBB.',
+    '.BWWWWWWB.',
+    'TBBSBBSBBT',
+    'TBBSBBSBBT',
+    '.BDSDDSDB.',
+    'KKKKKKKKKK',
+    '.RR....RR.',
+  ],
+
+  // --- Traffic ---
   sedan: [
     '...LBBL...',
     '..BBBBBB..',
@@ -125,11 +190,15 @@ function shade(hex, factor) {
   return `rgb(${r}, ${g}, ${b})`
 }
 
-function carPalette(bodyColor) {
+function carPalette(bodyColor, { stripe = '#ffffff', accent = stripe, patch = shade(bodyColor, 0.8) } = {}) {
   return {
     B: bodyColor,
     D: shade(bodyColor, 0.65),
-    S: '#ffffff',
+    S: stripe,
+    A: accent,
+    P: patch,
+    Y: '#ffb020',
+    O: '#ffffff',
     W: '#1b2433',
     T: '#111111',
     K: '#262626',
@@ -165,6 +234,16 @@ function getSprite(key, map, palette) {
 export function drawCar(ctx, model, bodyColor, x, y, width, height) {
   const map = CAR_MAPS[model] ?? CAR_MAPS.sedan
   const sprite = getSprite(`car:${model}:${bodyColor}`, map, carPalette(bodyColor))
+  ctx.drawImage(sprite, Math.round(x - width / 2), Math.round(y), width, height)
+}
+
+/**
+ * Draws a racer (see config/racers.js) centred on x, with its top edge at
+ * y, at the given size.
+ */
+export function drawRacer(ctx, racer, x, y, width, height) {
+  const map = CAR_MAPS[racer.model] ?? CAR_MAPS.nova
+  const sprite = getSprite(`racer:${racer.id}`, map, carPalette(racer.colors.body, racer.colors))
   ctx.drawImage(sprite, Math.round(x - width / 2), Math.round(y), width, height)
 }
 

@@ -2,6 +2,8 @@
 // scores and settings. The key is versioned so a future format change can
 // migrate or discard old data safely. Every field is validated on load, so
 // missing, corrupt or outdated data falls back to defaults.
+import { DEFAULT_RACER_ID, isRacerId } from '../game/config/racers.js'
+
 export const STORAGE_KEY = 'retro-racing:v1'
 
 export const TOP_SCORES_LIMIT = 5
@@ -57,7 +59,7 @@ function readRaw(storage) {
 }
 
 /**
- * @returns {{ bestScore: number, topScores: Array<{ score: number, distance: number, date: number }>, settings: typeof DEFAULT_SETTINGS }}
+ * @returns {{ bestScore: number, topScores: Array<{ score: number, distance: number, date: number }>, settings: typeof DEFAULT_SETTINGS, racerId: string }}
  */
 export function loadProgress(storage = defaultStorage()) {
   const data = readRaw(storage)
@@ -76,6 +78,7 @@ export function loadProgress(storage = defaultStorage()) {
     bestScore: Math.max(storedBest, topScores[0]?.score ?? 0),
     topScores,
     settings: readSettings(obj.settings),
+    racerId: isRacerId(obj.racerId) ? obj.racerId : DEFAULT_RACER_ID,
   }
 }
 
@@ -122,5 +125,13 @@ export function saveSettings(settings, storage = defaultStorage()) {
   const progress = loadProgress(storage)
   const cleaned = readSettings(settings)
   saveProgress({ ...progress, settings: cleaned }, storage)
+  return cleaned
+}
+
+/** Saves the chosen racer, keeping everything else. Returns the saved ID. */
+export function saveRacer(racerId, storage = defaultStorage()) {
+  const progress = loadProgress(storage)
+  const cleaned = isRacerId(racerId) ? racerId : DEFAULT_RACER_ID
+  saveProgress({ ...progress, racerId: cleaned }, storage)
   return cleaned
 }

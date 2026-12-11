@@ -126,7 +126,6 @@ export const COLORS = {
   laneDash: '#f4f4f4',
   kerbA: '#d93a3a',
   kerbB: '#f4f4f4',
-  player: '#2ec4ff',
   crashOuter: '#ff8c1a',
   crashInner: '#ffe14d',
   crashSmoke: '#3a3a3a',
