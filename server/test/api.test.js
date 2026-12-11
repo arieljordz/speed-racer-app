@@ -179,6 +179,51 @@ describe('player profile', () => {
   })
 })
 
+describe('racer selection', () => {
+  it('requires a valid token', async () => {
+    const res = await request(createTestApp()).patch('/api/players/me').send({ selectedCar: 'coupe' })
+    expect(res.status).toBe(401)
+  })
+
+  it('starts on the default racer and saves a new choice', async () => {
+    const app = createTestApp()
+    const { token, player } = await register(app)
+    expect(player.selectedCar).toBe('classic')
+
+    const res = await request(app).patch('/api/players/me').set(bearer(token)).send({ selectedCar: 'veteran' })
+    expect(res.status).toBe(200)
+    expect(res.body.player.selectedCar).toBe('veteran')
+
+    const me = await request(app).get('/api/players/me').set(bearer(token))
+    expect(me.body.player.selectedCar).toBe('veteran')
+  })
+
+  it('rejects unknown racers, other fields and operator injection', async () => {
+    const app = createTestApp()
+    const { token } = await register(app)
+    for (const body of [
+      { selectedCar: 'mystery' },
+      { selectedCar: 'coupe', bestScore: 999999 },
+      { selectedCar: { $ne: '' } },
+      {},
+    ]) {
+      const res = await request(app).patch('/api/players/me').set(bearer(token)).send(body)
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('validation_error')
+    }
+    const me = await request(app).get('/api/players/me').set(bearer(token))
+    expect(me.body.player).toMatchObject({ selectedCar: 'classic', bestScore: 0 })
+  })
+
+  it('allows PATCH from the frontend origin', async () => {
+    const res = await request(createTestApp())
+      .options('/api/players/me')
+      .set('Origin', TEST_ORIGIN)
+      .set('Access-Control-Request-Method', 'PATCH')
+    expect(res.headers['access-control-allow-methods']).toContain('PATCH')
+  })
+})
+
 describe('score submission', () => {
   it('requires an account', async () => {
     const res = await request(createTestApp()).post('/api/scores').send(plausibleRun())

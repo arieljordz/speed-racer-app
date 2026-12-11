@@ -70,6 +70,7 @@ export function createApi({ baseUrl = '', fetchImpl = (...args) => globalThis.fe
     register: (account) => request('/api/auth/register', { method: 'POST', body: account }),
     login: (login, password) => request('/api/auth/login', { method: 'POST', body: { login, password } }),
     me: (token) => request('/api/players/me', { token }),
+    updatePlayer: (changes, token) => request('/api/players/me', { method: 'PATCH', body: changes, token }),
     submitScore: (run, token) => request('/api/scores', { method: 'POST', body: run, token }),
     leaderboard: ({ token, limit = 10 } = {}) => request(`/api/leaderboard?limit=${limit}`, { token }),
   }

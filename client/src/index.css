@@ -106,3 +106,19 @@ body {
   -webkit-user-select: text;
   touch-action: manipulation;
 }
+
+/* Garage: the racer preview slides in when switching racers. Only applied
+   under motion-safe, so reduced-motion users see an instant swap. */
+@keyframes garage-slide-next {
+  from {
+    transform: translateX(40%);
+    opacity: 0;
+  }
+}
+
+@keyframes garage-slide-prev {
+  from {
+    transform: translateX(-40%);
+    opacity: 0;
+  }
+}

@@ -99,3 +99,42 @@ test.describe('controls by device', () => {
     expect(scrollable).toBe(false)
   })
 })
+
+test.describe('garage', () => {
+  test('picks a racer, shows it on the menu and keeps it after a reload', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText('Nova #7')).toBeVisible()
+    await page.getByRole('button', { name: 'Garage' }).click()
+    await expect(page.getByRole('heading', { name: 'Garage' })).toBeVisible()
+
+    // Touch-sized arrow buttons browse the racers.
+    const next = page.getByRole('button', { name: 'Next racer' })
+    const box = await next.boundingBox()
+    expect(box.width).toBeGreaterThanOrEqual(48)
+    expect(box.height).toBeGreaterThanOrEqual(48)
+    await next.click()
+    await next.click()
+    await page.getByRole('button', { name: 'Select Vega' }).click()
+
+    await expect(page.getByText('Vega #12')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Vega #12')).toBeVisible()
+
+    // The chosen racer plays like any other.
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
+  })
+
+  test('browses with the keyboard and Back keeps the old racer', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'keyboard controls are a desktop feature')
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Garage' }).click()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByText('Ironsides')).toBeVisible()
+    await page.keyboard.press('d')
+    await expect(page.getByRole('button', { name: 'Keep Nova' })).toBeVisible()
+    await page.keyboard.press('a')
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('Nova #7')).toBeVisible()
+  })
+})

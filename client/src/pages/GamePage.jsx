@@ -3,6 +3,7 @@ import { AccountPanel } from '../components/AccountPanel.jsx'
 import { GameCanvas } from '../components/GameCanvas.jsx'
 import { GameHUD } from '../components/GameHUD.jsx'
 import { GameOver } from '../components/GameOver.jsx'
+import { Garage } from '../components/Garage.jsx'
 import { HighScores } from '../components/HighScores.jsx'
 import { HowToPlay } from '../components/HowToPlay.jsx'
 import { MainMenu } from '../components/MainMenu.jsx'
@@ -14,6 +15,7 @@ import { canShowPwaNotice } from '../pwa/updatePolicy.js'
 import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
 import { useAccount } from '../hooks/useAccount.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
+import { useRacer } from '../hooks/useRacer.js'
 import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
 import { useSettings } from '../hooks/useSettings.js'
 import { api } from '../services/api.js'
@@ -23,7 +25,7 @@ import { submitRun } from '../services/scoreSync.js'
 
 const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 
-const PANEL = { howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings', account: 'account' }
+const PANEL = { garage: 'garage', howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings', account: 'account' }
 
 export function GamePage() {
   const [audio] = useState(() => new AudioService())
@@ -40,6 +42,7 @@ export function GamePage() {
   const isTouch = useIsTouchDevice()
   const reducedMotion = usePrefersReducedMotion()
   const account = useAccount(api)
+  const { racer, chooseRacer } = useRacer({ api, account })
   // Counts runs so a slow score upload cannot update a later run's screen.
   const runCounter = useRef(0)
 
@@ -76,6 +79,10 @@ export function GamePage() {
       postRun(result, id)
     },
   })
+
+  useEffect(() => {
+    engine.setRacer(racer.id)
+  }, [engine, racer.id])
 
   // Keep the audio service in step with settings and the game state.
   useEffect(() => {
@@ -131,7 +138,18 @@ export function GamePage() {
 
   let overlay = null
   if (gameState === GAME_STATE.ready) {
-    if (activePanel === PANEL.howToPlay) overlay = <HowToPlay isTouch={isTouch} onBack={closePanel} />
+    if (activePanel === PANEL.garage)
+      overlay = (
+        <Garage
+          selectedId={racer.id}
+          onSelect={(id) => {
+            chooseRacer(id)
+            closePanel()
+          }}
+          onBack={closePanel}
+        />
+      )
+    else if (activePanel === PANEL.howToPlay) overlay = <HowToPlay isTouch={isTouch} onBack={closePanel} />
     else if (activePanel === PANEL.highScores)
       overlay = <HighScores topScores={scores.topScores} api={api} session={account.session} onBack={closePanel} />
     else if (activePanel === PANEL.account) overlay = <AccountPanel account={account} onBack={closePanel} />
@@ -140,7 +158,9 @@ export function GamePage() {
       overlay = (
         <MainMenu
           bestScore={scores.bestScore}
+          racer={racer}
           onStart={start}
+          onGarage={() => openPanel(PANEL.garage)}
           onHowToPlay={() => openPanel(PANEL.howToPlay)}
           onHighScores={() => openPanel(PANEL.highScores)}
           onSettings={() => openPanel(PANEL.settings)}

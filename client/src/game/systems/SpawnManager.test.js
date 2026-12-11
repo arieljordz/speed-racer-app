@@ -112,3 +112,21 @@ describe('SpawnManager', () => {
     for (let i = 1; i < colors.length; i++) expect(colors[i]).not.toBe(colors[i - 1])
   })
 })
+
+describe('traffic colours and the player racer', () => {
+  it('never uses an excluded colour', () => {
+    const spawner = new SpawnManager({ random: seededRandom(7) })
+    spawner.setExcludedColors(['#ffd23f', '#ff8c1a'])
+    const seen = new Set()
+    for (let i = 0; i < 500; i++) seen.add(spawner.nextColor())
+    expect(seen.has('#ffd23f')).toBe(false)
+    expect(seen.has('#ff8c1a')).toBe(false)
+    expect(seen.size).toBe(ENEMY.colors.length - 2)
+  })
+
+  it('keeps all colours when too few would remain', () => {
+    const spawner = new SpawnManager({ random: seededRandom(3) })
+    spawner.setExcludedColors(ENEMY.colors.slice(1))
+    expect(spawner.colors).toEqual(ENEMY.colors)
+  })
+})

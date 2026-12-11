@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 
-// Per-user game progress. Car fields are ready for the future car
-// selection feature.
+// Per-user game progress. selectedCar is a racer ID (config/gameRules.js
+// RACER_IDS, validated by the API); unlockedCars is ready for unlocks.
 const playerSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },

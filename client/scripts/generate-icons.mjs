@@ -35,6 +35,8 @@ const CAR = {
   K: '#262626',
   L: '#fff6b0',
   R: '#ff3b3b',
+  A: '#ffd23f',
+  O: '#ffffff',
 }
 
 function hexToRgba(hex) {
@@ -68,7 +70,7 @@ function drawArtwork() {
     }
   }
 
-  const car = CAR_MAPS.player
+  const car = CAR_MAPS.nova
   const carX = Math.floor((GRID - car[0].length) / 2)
   const carY = Math.floor((GRID - car.length) / 2)
   car.forEach((row, y) => {

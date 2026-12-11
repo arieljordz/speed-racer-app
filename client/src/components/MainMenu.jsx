@@ -1,26 +1,43 @@
-export function MainMenu({ bestScore, onStart, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
+export function MainMenu({ bestScore, racer, onStart, onGarage, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
   return (
     <section
       aria-labelledby="main-menu-title"
-      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe overflow-y-auto gap-3 bg-black/70 p-3 text-center font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe overflow-y-auto gap-3 bg-black/70 [@media(max-height:420px)]:gap-1.5 p-3 text-center font-mono text-white uppercase"
     >
       <h1
         id="main-menu-title"
-        className="text-[clamp(1.25rem,13cqw,2rem)] leading-tight font-bold tracking-widest text-yellow-300 [text-shadow:2px_2px_0_#b4232a]"
+        className="text-[clamp(1.25rem,13cqw,2rem)] leading-tight font-bold tracking-widest text-yellow-300 [text-shadow:2px_2px_0_#b4232a] [@media(max-height:420px)]:text-lg"
       >
-        Retro
-        <br />
+        {/* Two lines normally; one line on short screens to make room. */}
+        Retro <br className="[@media(max-height:420px)]:hidden" />
         Racing
       </h1>
-      {bestScore > 0 && (
-        <p className="text-xs tracking-widest">
-          <span className="text-white/70">Best </span>
-          <span className="font-bold text-yellow-300 tabular-nums">{bestScore}</span>
+      {/* One line, so the menu still fits on short landscape phones. */}
+      {(bestScore > 0 || racer) && (
+        <p className="flex flex-wrap justify-center gap-x-3 text-xs tracking-widest">
+          {bestScore > 0 && (
+            <span>
+              <span className="text-white/70">Best </span>
+              <span className="font-bold text-yellow-300 tabular-nums">{bestScore}</span>
+            </span>
+          )}
+          {racer && (
+            <span>
+              <span className="text-white/70">Racing as </span>
+              <span className="font-bold" style={{ color: racer.colors.body }}>
+                {racer.name} #{racer.number}
+              </span>
+            </span>
+          )}
         </p>
       )}
-      <nav aria-label="Main menu" className="flex flex-col items-stretch gap-2">
+      {/* Tighter spacing on short (landscape phone) screens keeps every button visible. */}
+      <nav aria-label="Main menu" className="flex flex-col items-stretch gap-2 [@media(max-height:420px)]:gap-1">
         <button type="button" autoFocus onClick={onStart} className="menu-button motion-safe:animate-pulse">
           Start
+        </button>
+        <button type="button" onClick={onGarage} className="menu-button-secondary">
+          Garage
         </button>
         <button type="button" onClick={onHowToPlay} className="menu-button-secondary">
           How to play

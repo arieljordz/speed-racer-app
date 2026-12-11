@@ -1,8 +1,14 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { createAuthController } from '../controllers/authController.js'
-import { getMe } from '../controllers/playerController.js'
-import { leaderboardQuerySchema, loginSchema, registerSchema, submitScoreSchema } from '../controllers/schemas.js'
+import { getMe, updateMe } from '../controllers/playerController.js'
+import {
+  leaderboardQuerySchema,
+  loginSchema,
+  registerSchema,
+  submitScoreSchema,
+  updatePlayerSchema,
+} from '../controllers/schemas.js'
 import { getLeaderboard, submitScore } from '../controllers/scoreController.js'
 import { optionalAuth, requireAuth } from '../middleware/auth.js'
 import { createRateLimiter } from '../middleware/rateLimit.js'
@@ -26,6 +32,8 @@ export function createApiRouter(config) {
   router.post('/auth/login', authLimiter, validate(loginSchema), auth.login)
 
   router.get('/players/me', readLimiter, requireAuth(config), getMe)
+  // Profile writes are rare; they share the score limiter's budget.
+  router.patch('/players/me', scoreLimiter, requireAuth(config), validate(updatePlayerSchema), updateMe)
 
   router.post('/scores', scoreLimiter, requireAuth(config), validate(submitScoreSchema), submitScore)
   router.get('/leaderboard', readLimiter, optionalAuth(config), validate(leaderboardQuerySchema, 'query'), getLeaderboard)
