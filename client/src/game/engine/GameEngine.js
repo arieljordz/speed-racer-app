@@ -70,6 +70,7 @@ export class GameEngine {
     this.spawnEnemy = this.spawnEnemy.bind(this)
     this.crash = null
     this.hudTimer = 0
+    this.elapsed = 0
     this.lastHud = { score: -1, speed: -1, distance: -1 }
 
     this.input = new InputHandler({ onPause: () => this.togglePause() })
@@ -122,6 +123,8 @@ export class GameEngine {
     this.crash = null
     this.hudTimer = 0
     this.lastHud.score = -1
+    // Seconds of actual play (paused time and the crash animation excluded).
+    this.elapsed = 0
   }
 
   /** Start a new run from the beginning (also used to restart). */
@@ -191,6 +194,7 @@ export class GameEngine {
       return
     }
 
+    this.elapsed += dt
     this.input.update(dt)
     this.input.consumeMoves((delta) => {
       if (this.player.moveBy(delta)) this.onEvent(GAME_EVENT.move)
@@ -279,12 +283,14 @@ export class GameEngine {
     this.onGameOver(this.result)
   }
 
-  /** Summary of the current run. */
+  /** Summary of the current run. Duration is seconds of play, to 0.1 s. */
   get result() {
     return {
       score: this.currentScore,
       distance: this.distanceMeters,
       carsPassed: this.score.carsPassed,
+      duration: Math.round(this.elapsed * 10) / 10,
+      gameMode: 'classic',
     }
   }
 

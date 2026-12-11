@@ -1,0 +1,29 @@
+import cors from 'cors'
+import express from 'express'
+import helmet from 'helmet'
+import { errorHandler, notFound } from './middleware/errors.js'
+import { createApiRouter } from './routes/index.js'
+
+/** Builds the Express app. Kept separate from server.js so tests can use it. */
+export function createApp(config) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.set('trust proxy', config.trustProxy)
+
+  app.use(helmet())
+  app.use(
+    cors({
+      // Only the known frontend origins may call the API from a browser.
+      origin: (origin, callback) => callback(null, !origin || config.corsOrigins.includes(origin)),
+      methods: ['GET', 'POST'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 600,
+    }),
+  )
+  app.use(express.json({ limit: '10kb' }))
+
+  app.use('/api', createApiRouter(config))
+  app.use(notFound)
+  app.use(errorHandler)
+  return app
+}

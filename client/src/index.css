@@ -99,3 +99,10 @@ body {
     @apply hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-yellow-300;
   }
 }
+
+/* Text fields in menu panels must stay typeable and selectable. */
+.overlay-panel input {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}

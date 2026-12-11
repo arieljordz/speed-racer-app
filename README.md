@@ -7,8 +7,9 @@ Dodge traffic across three lanes; the road keeps getting faster.
 collisions, scoring, rising difficulty, a main menu (How to Play, High
 Scores, Settings), chiptune sound effects and music, pixel-art cars and
 scenery, and crash and score effects. It installs as an app and plays
-offline after the first visit. Phase 5 (backend and global leaderboard)
-is next.
+offline after the first visit. Phase 5 added an optional online layer:
+accounts, player stats and a global leaderboard. Phase 6 (release and
+deployment) is next.
 
 ## Install and offline play
 
@@ -29,6 +30,22 @@ Best score, the top five runs and settings are stored in the browser's
 
 **Scoring:** 1 point per meter travelled + 10 points per car passed.
 
+## Online features (optional)
+
+The game never needs the network. When the client is built with
+`VITE_API_URL`, the menu also offers **Sign in** and High Scores gains a
+**Global** tab:
+
+- Accounts use a username, email and password (hashed with bcrypt).
+  Signing in accepts the username or the email.
+- Each finished run is posted to the leaderboard while signed in. If the
+  server can't be reached, the run waits on the device and is sent later.
+- The server rejects runs that break the game's rules: the score must
+  equal distance + 10 × cars passed, the run time must fit the distance,
+  and the number of cars passed must be possible for the distance.
+  This stops edited numbers, not a modified game client.
+- Guest scores stay on the device only.
+
 ## Run it
 
 Requires Node.js 22 or later (24 LTS recommended).
@@ -43,6 +60,40 @@ Then open http://localhost:5173. The service worker only exists in
 production builds; to try installing and offline play locally, run
 `npm run build` and `npm run preview`, then open http://localhost:4173.
 
+To try the online features locally, run the API with a throwaway
+in-memory database, then the client in online mode:
+
+```powershell
+cd server
+npm install
+npm run dev:memory
+```
+
+```powershell
+cd client
+npm run dev:online
+```
+
+The first `dev:memory` or `npm test` run in `server/` downloads a
+MongoDB binary. To use MongoDB Atlas instead, copy `server/.env.example`
+to `server/.env`, fill in `MONGODB_URI` and `JWT_SECRET`, and run
+`npm run dev`.
+
+### API
+
+| Method | Path                 | Auth     | Purpose                                  |
+| ------ | -------------------- | -------- | ---------------------------------------- |
+| GET    | `/api/health`        | —        | Health check                             |
+| POST   | `/api/auth/register` | —        | Create an account → token, user, player  |
+| POST   | `/api/auth/login`    | —        | Sign in with username or email           |
+| GET    | `/api/players/me`    | Required | Profile, stats and global rank           |
+| POST   | `/api/scores`        | Required | Submit a run (validated)                 |
+| GET    | `/api/leaderboard`   | Optional | Best score per player; `?limit=1..50`    |
+
+Security: helmet headers, CORS limited to `CORS_ORIGINS`, 10 KB JSON
+limit, strict input validation (zod), per-IP rate limits on sign-in,
+sign-up, score and read endpoints, and JWT bearer tokens.
+
 ## Controls
 
 | Action      | Keyboard              | Touch                     |
@@ -55,7 +106,8 @@ production builds; to try installing and offline play locally, run
 
 - `client/`: React + Vite + Tailwind front end. The game engine lives in
   `client/src/game/` and does not depend on React.
-- `server/`: Express + MongoDB API (planned, Phase 5).
+- `server/`: Express + MongoDB (Mongoose) API for accounts, player stats
+  and the global leaderboard.
 
 See [CLAUDE.md](CLAUDE.md) for the full specification, architecture rules
 and roadmap.

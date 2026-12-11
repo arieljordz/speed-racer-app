@@ -141,6 +141,20 @@ describe('GameEngine gameplay', () => {
     expect(engine.currentScore).toBe(meters + engine.score.carsPassed * SCORE.passBonus)
   })
 
+  it('reports the run duration in seconds of play, excluding the crash', () => {
+    const { engine, onGameOver } = createEngine()
+    engine.start()
+    run(engine, 20)
+    expect(engine.result).toMatchObject({ duration: 20, gameMode: 'classic' })
+
+    engine.beginCrash({ x: engine.player.x, y: engine.player.y - ENEMY.height, height: ENEMY.height })
+    run(engine, EFFECTS.crashDuration + 0.5)
+    expect(onGameOver.mock.calls[0][0].duration).toBe(20)
+
+    engine.start()
+    expect(engine.result.duration).toBe(0)
+  })
+
   it('gets faster the further the player goes', () => {
     const { engine } = createEngine()
     engine.start()
@@ -173,6 +187,8 @@ describe('GameEngine collisions and game over', () => {
       score: engine.currentScore,
       distance: engine.distanceMeters,
       carsPassed: engine.score.carsPassed,
+      duration: engine.result.duration,
+      gameMode: 'classic',
     })
   })
 
