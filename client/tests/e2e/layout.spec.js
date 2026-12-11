@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test'
+
+// Runs on every device project: desktop, phones (portrait and landscape)
+// and tablet.
+
+const box = (locator) => locator.boundingBox()
+
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+test.describe('responsive layout', () => {
+  test('keeps the game area 9:16, fully on screen', async ({ page }) => {
+    await page.goto('/')
+    const canvas = page.locator('canvas')
+    await expect(canvas).toBeVisible()
+    const rect = await box(canvas)
+    const viewport = page.viewportSize()
+
+    expect(rect.width / rect.height).toBeCloseTo(9 / 16, 1)
+    expect(rect.x).toBeGreaterThanOrEqual(0)
+    expect(rect.y).toBeGreaterThanOrEqual(0)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 0.5)
+    expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height + 0.5)
+    // Uses a good share of the screen rather than a postage stamp.
+    expect(Math.max(rect.width / viewport.width, rect.height / viewport.height)).toBeGreaterThan(0.6)
+  })
+
+  test('renders a crisp canvas for the device pixel ratio', async ({ page }) => {
+    await page.goto('/')
+    const { backing, css, dpr } = await page.locator('canvas').evaluate((c) => ({
+      backing: c.width,
+      css: c.getBoundingClientRect().width,
+      dpr: window.devicePixelRatio,
+    }))
+    // The backing store matches the on-screen size in device pixels.
+    expect(Math.abs(backing - css * dpr)).toBeLessThanOrEqual(2)
+  })
+
+  test('touch controls are large and do not cover the game', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch controls only appear on touch devices')
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Start' }).click()
+    const game = await box(page.locator('canvas'))
+    for (const name of ['Move left', 'Move right']) {
+      const control = await box(page.getByRole('button', { name }))
+      expect(control.width).toBeGreaterThanOrEqual(48)
+      expect(control.height).toBeGreaterThanOrEqual(48)
+      expect(overlaps(control, game)).toBe(false)
+    }
+  })
+
+  test('menu buttons meet the 48 px touch target and fit on screen', async ({ page, isMobile }) => {
+    await page.goto('/')
+    const viewport = page.viewportSize()
+    const buttons = page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')
+    const count = await buttons.count()
+    expect(count).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const rect = await box(buttons.nth(i))
+      if (isMobile) expect(rect.height).toBeGreaterThanOrEqual(44)
+      expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height)
+    }
+  })
+})

@@ -35,7 +35,7 @@ export function UpdatePrompt({ visible }) {
   return (
     <div
       role="status"
-      className="absolute inset-x-2 bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded border-2 border-yellow-300 bg-black/90 px-3 py-2 font-mono text-[clamp(10px,5cqw,13px)] text-white"
+      className="relative z-10 m-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border-2 border-yellow-300 bg-black/90 px-3 py-2 font-mono text-[clamp(10px,5cqw,13px)] text-white"
     >
       <span>{needRefresh ? 'A new version is ready.' : 'Ready to play offline.'}</span>
       <span className="flex gap-2">

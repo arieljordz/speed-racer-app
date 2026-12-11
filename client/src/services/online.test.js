@@ -148,3 +148,18 @@ describe('score sync', () => {
     expect(loadPending(memoryStorage({ [PENDING_KEY]: JSON.stringify([{ userId: 'u1', run: { score: -5 } }, 7]) }))).toEqual([])
   })
 })
+
+describe('api warm-up', () => {
+  it('pings the health endpoint and never throws', async () => {
+    const ok = createApi({ baseUrl: 'https://api.example', fetchImpl: async () => jsonResponse(200, { status: 'ok' }) })
+    expect(await ok.warmUp()).toBe(true)
+    const down = createApi({
+      baseUrl: 'https://api.example',
+      fetchImpl: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    expect(await down.warmUp()).toBe(false)
+    expect(await createApi({ baseUrl: '' }).warmUp()).toBe(false)
+  })
+})

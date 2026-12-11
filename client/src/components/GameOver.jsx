@@ -17,7 +17,7 @@ export function GameOver({ result, bestScore, isNewBest, rank, sync, onRestart, 
   return (
     <section
       aria-labelledby="game-over-title"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/75 p-4 font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe overflow-y-auto gap-4 bg-black/75 p-4 font-mono text-white uppercase"
     >
       <h2 id="game-over-title" className="text-2xl font-bold tracking-widest text-red-400 [text-shadow:2px_2px_0_#000]">
         Game Over

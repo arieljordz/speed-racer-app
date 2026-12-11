@@ -2,7 +2,7 @@ export function PauseOverlay({ onResume, onSettings, onQuit }) {
   return (
     <section
       aria-labelledby="pause-title"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/70 p-4 font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe overflow-y-auto gap-5 bg-black/70 p-4 font-mono text-white uppercase"
     >
       <h2 id="pause-title" className="text-2xl font-bold tracking-widest">
         Paused

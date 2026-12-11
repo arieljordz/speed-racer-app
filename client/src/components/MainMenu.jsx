@@ -2,7 +2,7 @@ export function MainMenu({ bestScore, onStart, onHowToPlay, onHighScores, onSett
   return (
     <section
       aria-labelledby="main-menu-title"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 p-3 text-center font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe overflow-y-auto gap-3 bg-black/70 p-3 text-center font-mono text-white uppercase"
     >
       <h1
         id="main-menu-title"

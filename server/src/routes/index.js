@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 import { createAuthController } from '../controllers/authController.js'
 import { getMe } from '../controllers/playerController.js'
 import { leaderboardQuerySchema, loginSchema, registerSchema, submitScoreSchema } from '../controllers/schemas.js'
@@ -14,7 +15,12 @@ export function createApiRouter(config) {
   const scoreLimiter = createRateLimiter(config.rateLimits.scores)
   const readLimiter = createRateLimiter(config.rateLimits.reads)
 
-  router.get('/health', (req, res) => res.json({ status: 'ok' }))
+  // Used by Render's health check and the client's warm-up ping. Reports
+  // 503 while the database is unreachable so the host can see the problem.
+  router.get('/health', (req, res) => {
+    const databaseReady = mongoose.connection.readyState === 1
+    res.status(databaseReady ? 200 : 503).json({ status: databaseReady ? 'ok' : 'unavailable' })
+  })
 
   router.post('/auth/register', authLimiter, validate(registerSchema), auth.register)
   router.post('/auth/login', authLimiter, validate(loginSchema), auth.login)

@@ -62,6 +62,11 @@ export function createApi({ baseUrl = '', fetchImpl = (...args) => globalThis.fe
 
   return {
     isConfigured: Boolean(base),
+    /**
+     * Wakes a sleeping server (free hosting tiers spin down when idle) so
+     * it is ready by the time a run ends. Never throws.
+     */
+    warmUp: () => request('/api/health').then(() => true, () => false),
     register: (account) => request('/api/auth/register', { method: 'POST', body: account }),
     login: (login, password) => request('/api/auth/login', { method: 'POST', body: { login, password } }),
     me: (token) => request('/api/players/me', { token }),

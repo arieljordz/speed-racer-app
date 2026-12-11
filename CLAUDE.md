@@ -502,6 +502,17 @@ API) and `api-memory` (the API with an in-memory database).
 The service worker is only active in the production build, so test PWA
 and offline behavior with `npm run build` then `npm run preview`.
 
+Playwright runs every test on five device profiles (desktop, phone
+portrait and landscape, small phone, tablet). Stop any server already on
+port 4173 first, or Playwright reuses it and tests a stale build.
+
+Deployment: `client/vercel.json` (Vercel, root directory `client`) and
+`render.yaml` (Render Blueprint for `server/`). Setup steps and all
+environment variables are in `DEPLOYMENT.md`; keep it current when
+either changes. The production Content Security Policy is generated in
+`client/vite.config.js` from `VITE_API_URL`: if the app starts loading
+anything from another origin, update it there.
+
 ## 13. Development workflow for Claude Code
 
 For each task:
