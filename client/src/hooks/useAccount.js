@@ -49,6 +49,12 @@ export function useAccount(api = defaultApi) {
     return syncing.current
   }, [api, session, signOut])
 
+  // Wake the API once on load, signed in or not, so the first score post
+  // or leaderboard view does not wait for a cold start.
+  useEffect(() => {
+    if (api.isConfigured && navigator.onLine !== false) api.warmUp()
+  }, [api])
+
   // Sync when signed in and whenever the connection comes back.
   useEffect(() => {
     if (!session) return undefined

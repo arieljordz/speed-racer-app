@@ -1,15 +1,46 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const THEME_COLOR = '#0b0d17'
 
+/**
+ * Adds a Content Security Policy to the production index.html. The page
+ * has no inline scripts or styles, so everything is limited to this site,
+ * plus the API origin when online features are enabled. (The dev server
+ * needs inline scripts and websockets, so this is build-only.)
+ */
+function contentSecurityPolicy(apiUrl) {
+  const connect = ["'self'"]
+  if (apiUrl) connect.push(new URL(apiUrl).origin)
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    `connect-src ${connect.join(' ')}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
+  return {
+    name: 'retro-racing-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
+    ],
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    contentSecurityPolicy(loadEnv(mode, process.cwd(), 'VITE_').VITE_API_URL ?? process.env.VITE_API_URL),
     VitePWA({
       // Never reload on its own: the app asks the player first, so an
       // update cannot interrupt a run (see UpdatePrompt.jsx).
@@ -49,4 +80,4 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.js'],
   },
-})
+}))

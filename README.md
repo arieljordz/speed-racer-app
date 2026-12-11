@@ -8,8 +8,14 @@ collisions, scoring, rising difficulty, a main menu (How to Play, High
 Scores, Settings), chiptune sound effects and music, pixel-art cars and
 scenery, and crash and score effects. It installs as an app and plays
 offline after the first visit. Phase 5 added an optional online layer:
-accounts, player stats and a global leaderboard. Phase 6 (release and
-deployment) is next.
+accounts, player stats and a global leaderboard. Phase 6 prepared the
+release: deployment config for Vercel and Render, a production Content
+Security Policy, and tests on desktop, tablet and phones in portrait and
+landscape.
+
+**Deploying:** see [DEPLOYMENT.md](DEPLOYMENT.md) for MongoDB Atlas,
+Render and Vercel setup, every environment variable, and a checklist for
+the live site.
 
 ## Install and offline play
 

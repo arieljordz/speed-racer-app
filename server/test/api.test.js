@@ -1,5 +1,6 @@
+import mongoose from 'mongoose'
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { TEST_ORIGIN, createTestApp, newUser, plausibleRun, useTestDatabase } from './helpers.js'
 
 useTestDatabase()
@@ -17,6 +18,17 @@ describe('health and basics', () => {
     const res = await request(createTestApp()).get('/api/health')
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ status: 'ok' })
+  })
+
+  it('reports unavailable while the database is down', async () => {
+    const spy = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(0)
+    try {
+      const res = await request(createTestApp()).get('/api/health')
+      expect(res.status).toBe(503)
+      expect(res.body).toEqual({ status: 'unavailable' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('sets security headers and hides the framework', async () => {

@@ -181,9 +181,15 @@ export function GamePage() {
             onPause={() => engine.pause()}
           />
         )}
-        {overlay}
-        {/* Hidden while a menu panel is open: it would cover the panel's Back button. */}
-        <UpdatePrompt visible={canShowPwaNotice(gameState) && !activePanel} />
+        {overlay && (
+          // The notice sits below the overlay rather than on top of it, so
+          // it can never cover the overlay's buttons on short screens.
+          <div className="absolute inset-0 flex flex-col">
+            <div className="relative min-h-0 flex-1">{overlay}</div>
+            {/* Hidden while a menu panel is open, which needs the full height. */}
+            <UpdatePrompt visible={canShowPwaNotice(gameState) && !activePanel} />
+          </div>
+        )}
       </GameCanvas>
       {isTouch && <MobileControls input={engine.input} />}
     </main>

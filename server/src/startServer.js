@@ -1,12 +1,16 @@
 import mongoose from 'mongoose'
 import { createApp } from './app.js'
+import './models/Player.js'
+import './models/Score.js'
+import './models/User.js'
 import { loadConfig } from './config/env.js'
 
 /** Connects to MongoDB and starts listening. Returns a function that stops both. */
 export async function startServer(config = loadConfig()) {
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10_000 })
-  // Make sure unique indexes exist before accepting sign-ups.
-  await mongoose.connection.syncIndexes()
+  // Make sure unique indexes exist before accepting sign-ups. Creates
+  // missing indexes only; never drops indexes added by hand in Atlas.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()))
 
   const app = createApp(config)
   const server = await new Promise((resolve) => {
