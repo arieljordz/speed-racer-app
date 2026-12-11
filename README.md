@@ -3,9 +3,11 @@
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
 Dodge traffic across three lanes; the road keeps getting faster.
 
-**Status:** Phase 1 (playable foundation): scrolling road, player car,
-lane-based keyboard and touch controls, fixed-timestep game loop, pause
-and auto-pause. Enemy cars, collisions and scoring arrive in Phase 2.
+**Status:** Phases 1 and 2 done: a complete Classic run with traffic,
+collisions, scoring, rising difficulty, game over, restart and a locally
+saved best score. Phase 3 (menus, sound, visual polish) is next.
+
+**Scoring:** 1 point per meter travelled + 10 points per car passed.
 
 ## Run it
 

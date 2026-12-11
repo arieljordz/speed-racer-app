@@ -53,15 +53,50 @@ export const INPUT = {
   repeatInterval: 0.15,
 }
 
-export const SPEED = {
-  // Road scroll speed in world units per second. Difficulty ramping
-  // arrives in Phase 2; Phase 1 uses the starting speed only.
-  start: 120,
+// Difficulty rises linearly with distance until rampDistance, then holds.
+// Linear interpolation means there are never sudden jumps.
+export const DIFFICULTY = {
+  // Meters travelled until maximum difficulty (about 2.5 minutes of play).
+  rampDistance: 4000,
+  // Road scroll speed in world units per second.
+  startSpeed: 140,
+  maxSpeed: 320,
+  // Time between enemy rows, in seconds of enemy travel. Each gap is
+  // randomly stretched by up to gapJitter (0.5 = +50%).
+  startGapTime: 1.3,
+  minGapTime: 0.65,
+  gapJitter: 0.5,
+  // Chance that a row has two cars instead of one. Two-car rows only
+  // appear after doubleFromDistance meters.
+  doubleFromDistance: 150,
+  maxDoubleChance: 0.35,
+}
+
+const ENEMY_HEIGHT = 32
+
+export const ENEMY = {
+  width: 20,
+  height: ENEMY_HEIGHT,
+  hitboxInsetX: 2,
+  hitboxInsetY: 3,
+  // Enemy traffic drives forward too, so it scrolls down slower than the
+  // road: on-screen speed = road speed x relativeSpeed.
+  relativeSpeed: 0.6,
+  // Smallest top-to-top distance between rows: room for an enemy, the
+  // player and some slack, so the player can always fit between rows.
+  minRowGap: ENEMY_HEIGHT + PLAYER.height + 28,
+  // Travel before the first row, giving the player a moment to settle.
+  firstRowGap: 120,
+  // Enough pooled cars for a full screen of tightly packed rows.
+  poolSize: 16,
+  colors: ['#ff4d4d', '#ffd23f', '#3ddc84', '#ff8c1a', '#b57bff', '#f2f2f2'],
 }
 
 export const SCORE = {
   // Conversion used for the distance display and the score formula.
   unitsPerMeter: 8,
+  // Score = whole meters travelled + passBonus for each enemy passed.
+  passBonus: 10,
 }
 
 export const COLORS = {
@@ -74,6 +109,8 @@ export const COLORS = {
   kerbA: '#d93a3a',
   kerbB: '#f4f4f4',
   player: '#2ec4ff',
+  crashOuter: '#ff8c1a',
+  crashInner: '#ffe14d',
 }
 
 /** X coordinate of the centre of a lane (0-based). */
