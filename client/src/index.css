@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  background: #0b0d17;
+  font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  /* Stop pull-to-refresh and scroll chaining while playing. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+    max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+}
+
+/*
+ * Layout: the game fills the space; touch controls sit below it in
+ * portrait and on either side of it in landscape.
+ */
+.game-layout {
+  display: grid;
+  height: 100%;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'game';
+}
+
+.game-layout[data-touch] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 5.5rem;
+  grid-template-areas:
+    'game game'
+    'left right';
+}
+
+@media (orientation: landscape) {
+  .game-layout[data-touch] {
+    grid-template-columns: minmax(5.5rem, 1fr) auto minmax(5.5rem, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'left game right';
+  }
+}
+
+.game-stage {
+  grid-area: game;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Game surfaces must not scroll, zoom, select text or open callouts. */
+.game-stage,
+.control-button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (orientation: landscape) {
+  .game-layout[data-touch] .game-stage {
+    /* In landscape the middle column sizes to the game; give it the full width it needs. */
+    width: min(calc(100dvh * 9 / 16), 60vw);
+  }
+}
+
+@layer components {
+  .menu-button {
+    @apply min-h-12 min-w-36 rounded border-2 border-yellow-300 bg-yellow-300 px-6 py-2 text-lg font-bold tracking-widest text-black uppercase;
+    @apply hover:bg-yellow-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white;
+  }
+}

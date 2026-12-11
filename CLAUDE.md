@@ -1,0 +1,585 @@
+# CLAUDE.md — Retro Racing
+
+This file defines the project conventions and implementation
+requirements for Claude Code. Follow it whenever working in this
+repository.
+
+## 1. Project overview
+
+Build **Retro Racing**, a responsive, installable Progressive Web App
+(PWA) inspired by classic handheld brick-game racing games.
+
+The game is a 2D, top-down, pixel-art arcade racer:
+
+- The player's car stays near the bottom of the play area.
+- The road scrolls continuously to create the feeling of forward movement.
+- The road has three lanes.
+- Enemy vehicles spawn in lanes and move toward the player.
+- The player switches lanes left and right to avoid collisions.
+- The game becomes progressively faster and more challenging.
+- The player earns a score based on distance traveled (see §4).
+- A collision ends the current run.
+
+The first release is a polished, playable single-player **Classic**
+mode. Prioritize responsive, enjoyable gameplay over accounts,
+multiplayer, or elaborate backend features.
+
+## 2. Product goals
+
+1. Make the game playable on desktop, laptop, tablet, and mobile browsers.
+2. Support keyboard and touch input with equivalent behavior.
+3. Keep gameplay smooth and consistent across different refresh rates
+   and device sizes.
+4. Make the app installable as a PWA and support offline gameplay after
+   the app has been cached.
+5. Use a nostalgic pixel-art arcade visual direction: dark background,
+   gray road, clear lane markings, and colorful cars.
+6. Keep the game engine independent from React UI components.
+7. Keep the initial game usable without signing in or having a network
+   connection.
+
+## 3. Technology decisions
+
+Use the following stack unless the repository already contains a
+deliberate, documented alternative.
+
+### Frontend
+
+- React
+- Vite
+- JavaScript (ES modules)
+- Tailwind CSS v4 (configured through the `@tailwindcss/vite` plugin)
+- HTML5 Canvas 2D for game rendering
+- Vite PWA plugin (`vite-plugin-pwa`) for service worker, manifest, and
+  offline caching
+
+### Backend
+
+- Node.js
+- Express.js
+- MongoDB Atlas
+- Mongoose
+
+### Tooling
+
+- Node.js 24 LTS (22 LTS minimum)
+- Package manager: npm
+- Unit tests: Vitest (game engine, systems, storage helpers)
+- End-to-end tests: Playwright (gameplay smoke tests, responsive layout,
+  offline launch and PWA behavior)
+- Linting: oxlint (the Vite React template's default; config in
+  `client/.oxlintrc.json`)
+- Version control: git
+
+### Deployment
+
+- Frontend: Vercel
+- Backend: Render
+- Database: MongoDB Atlas
+
+### Repository layout
+
+`client/` and `server/` are **separate npm projects**, each with its own
+`package.json`, so each can be deployed independently. Do not set up npm
+workspaces unless there is a clear need.
+
+Do not introduce TypeScript, a different frontend framework, a separate
+game engine, or additional major dependencies without a clear reason and
+approval.
+
+## 4. Core MVP requirements
+
+### Game world
+
+- Logical game resolution: **180 × 320** (portrait, 9:16).
+- All game logic uses these logical units; scaling to the screen happens
+  only at render time (see §5).
+- The game is **portrait-first**. On landscape screens, center the
+  portrait game area and use the side space for background, HUD, or
+  controls. Do not stretch the game world.
+
+### Game screen
+
+- Render a top-down road with three clearly distinguishable lanes.
+- Keep the player vehicle near the bottom of the game area.
+- Scroll road markings continuously.
+- Spawn enemy cars in valid lanes with sensible spacing.
+- Prevent enemy cars from spawning directly on top of one another.
+- Always leave at least one passable lane; never spawn an unavoidable
+  wall of cars.
+- Detect collisions reliably.
+- Display current score, best score, and current speed or level where
+  appropriate.
+- Support start, pause, resume, game over, and restart states.
+
+### Player movement
+
+Movement is **lane-based**:
+
+- The player car is always in, or moving between, one of the three lanes.
+- A move input changes the target lane by one. The car slides to the
+  target lane with a short animation (about 100 ms) rather than
+  teleporting.
+- Collision uses the car's current interpolated position during the
+  slide.
+- Moving left from the leftmost lane or right from the rightmost lane
+  does nothing.
+- **Tap** (or key press) moves one lane.
+- **Hold** repeats the move after an initial delay of about 250 ms, then
+  every 150 ms, until released. Keyboard key-repeat events from the OS
+  must be ignored; the input system controls the repeat timing.
+
+Controls:
+
+- Desktop: Left/Right arrow keys and A/D keys.
+- Mobile/tablet: visible on-screen Left and Right controls.
+- Optional swipe controls may be added after button controls work
+  reliably. A swipe moves one lane.
+- Keyboard and touch input must use the same input abstraction and
+  movement rules.
+
+### Difficulty and scoring
+
+- Begin at a fair, accessible speed.
+- Increase speed and spawn rate gradually based on distance traveled.
+- Cap the maximum speed and spawn rate so the game stays humanly
+  playable.
+- Avoid sudden, unfair difficulty jumps.
+- Scoring formula: **score = distance traveled in meters (rounded down)
+  + 10 points for each enemy car passed**. Define the meters-per-
+  logical-unit conversion in `gameConfig.js`. If the formula changes,
+  update this section.
+- Store the guest player's best score locally.
+- Do not trust client-submitted scores as authoritative leaderboard
+  results.
+
+### Pause and accessibility
+
+- Spacebar and Escape pause/resume when appropriate.
+- Pause automatically when the page becomes hidden (`visibilitychange`)
+  or the window loses focus. Never resume automatically; the player must
+  resume explicitly.
+- Provide visible pause and resume controls.
+- Do not let game controls trigger browser navigation or page scrolling.
+- Ensure buttons have accessible names and visible focus states.
+- Respect reduced-motion preferences for nonessential interface
+  animation.
+- Keep text and controls readable on small screens.
+
+## 5. Responsive design
+
+The game must work at narrow mobile widths through large desktop
+screens.
+
+- Use a responsive page layout and a dedicated game viewport.
+- Preserve the logical 180 × 320 coordinate system.
+- Scale the Canvas to fit the available viewport without distorting the
+  game world.
+- Handle device pixel ratio so the Canvas remains crisp.
+- Recalculate the Canvas size when the container or orientation changes
+  (use `ResizeObserver`).
+- Keep touch controls reachable without covering important gameplay
+  information.
+- Account for mobile safe areas where needed.
+- Prevent accidental text selection and touch scrolling over the game
+  and its controls.
+- Do not assume a fixed screen resolution or hard-code one device size.
+
+For pixel-art rendering, use integer scaling where practical and disable
+image smoothing when drawing pixel sprites. If the viewport cannot use
+an integer scale, prioritize correct proportions and clear rendering.
+
+## 6. Game engine architecture
+
+Keep the game simulation separate from React rendering and UI state.
+
+Suggested frontend organization:
+
+```text
+client/
+  public/
+    icons/
+    sprites/
+    sounds/
+  src/
+    app/
+    components/
+      GameCanvas.jsx
+      GameHUD.jsx
+      MobileControls.jsx
+      MainMenu.jsx
+      PauseOverlay.jsx
+      GameOver.jsx
+    game/
+      engine/
+        GameEngine.js
+        GameLoop.js
+        Collision.js
+      entities/
+        PlayerCar.js
+        EnemyCar.js
+        Road.js
+      systems/
+        InputHandler.js
+        ScoreManager.js
+        DifficultyManager.js
+        SpawnManager.js
+      config/
+        gameConfig.js
+    hooks/
+    pages/
+    services/
+    context/
+    assets/
+    styles/
+    App.jsx
+    main.jsx
+  tests/
+    e2e/
+  package.json
+
+server/
+  src/
+    config/
+    models/
+    controllers/
+    routes/
+    middleware/
+    server.js
+  package.json
+```
+
+The PWA manifest is generated by `vite-plugin-pwa` from its config; do
+not also maintain a hand-written `manifest.webmanifest`.
+
+This is a suggested structure, not a reason to reorganize an existing
+working repository unnecessarily. Inspect the current project before
+changing its structure.
+
+### Game loop
+
+- Use `requestAnimationFrame` to drive the loop.
+- Update the simulation with a **fixed timestep** (1/60 s) using an
+  accumulator, so physics and collisions behave the same at any refresh
+  rate and fast cars cannot pass through each other between steps.
+- Render once per animation frame; interpolate positions between steps
+  if motion looks jittery.
+- Clamp the accumulated frame time (for example to 250 ms) after tab
+  inactivity to avoid a burst of catch-up steps.
+- Keep update and render steps logically separate.
+- Cancel animation frames and remove event listeners when the game is
+  stopped or the component unmounts.
+- Avoid creating new objects or arrays unnecessarily in the hottest parts
+  of the frame loop.
+
+### Collision detection
+
+- Start with simple axis-aligned bounding-box collision detection.
+- Keep collision dimensions configurable, and allow them to be slightly
+  smaller than the visible sprite so near misses feel fair.
+- Add collision tests for edge cases.
+
+### Input handling
+
+- Centralize keyboard and touch input in an input system that emits
+  game actions (`moveLeft`, `moveRight`, `pause`), not raw events.
+- Use Pointer Events for on-screen controls.
+- Ignore game keyboard shortcuts while the user is typing in an input,
+  textarea, or editable element.
+- Handle key-up, pointer-up, pointer-cancel, lost-pointer-capture, and
+  window blur so a held control cannot become stuck.
+- Prevent default browser behavior only for keys and pointer
+  interactions owned by the game.
+- Clean up all registered listeners.
+
+## 7. PWA requirements
+
+- Provide a valid web app manifest with app name, short name, theme
+  color, background color, start URL, `display: standalone`,
+  `orientation: portrait`, and correctly sized icons (including a
+  maskable icon).
+- Configure the service worker through the Vite PWA plugin.
+- Cache the application shell and static game assets required to launch
+  the game.
+- Ensure the core single-player game can start offline after the first
+  successful visit and cache installation.
+- Do not make gameplay depend on API availability.
+- Use the `prompt` update strategy: tell the user when a new version is
+  available and let them reload, rather than interrupting an active game.
+- Test installability and offline behavior in supported browsers.
+- Do not claim that first-time use works offline before assets have been
+  cached.
+
+## 8. Backend and database scope
+
+The backend is not required for the first playable MVP. Build it only
+after local gameplay is stable.
+
+Potential later features:
+
+- Optional user registration and login.
+- Persistent player profiles.
+- Global leaderboard.
+- Car unlocks and player progression.
+- Cross-device score synchronization.
+
+Suggested MongoDB collections:
+
+### User
+
+- `username`
+- `email`
+- `passwordHash`
+- `avatar`
+- `createdAt`
+- `updatedAt`
+
+### Player
+
+- `userId`
+- `selectedCar`
+- `unlockedCars`
+- `totalGames`
+- `totalDistance`
+- `bestScore`
+
+### Score
+
+- `userId` (optional for guest scores)
+- `username` or display name
+- `score`
+- `distance`
+- `gameMode`
+- `duration`
+- `createdAt`
+
+### GameSettings
+
+- `userId` (optional for local guest settings)
+- `soundEnabled`
+- `musicEnabled`
+- `difficulty`
+- `controlType`
+
+Security requirements:
+
+- Hash passwords with a suitable password-hashing library; never store
+  plaintext passwords.
+- Validate and sanitize API input.
+- Use environment variables for secrets and database credentials.
+- Configure CORS for known frontend origins.
+- Add rate limiting to public authentication and score endpoints.
+- Validate score submissions and apply reasonable anti-abuse checks (for
+  example, reject scores that are impossible for the reported duration).
+- Never expose database credentials or JWT secrets in frontend code.
+- Do not add authentication to the MVP unless requested.
+
+For guest mode, store settings and best score in `localStorage` under a
+versioned key (for example `retro-racing:v1`). Handle missing, invalid,
+or outdated stored data safely, and fall back to defaults when storage
+is unavailable.
+
+## 9. Visual and interaction direction
+
+Use a clean retro arcade aesthetic:
+
+- Pixel-art cars and road details.
+- Dark surrounding background.
+- Gray road surface with high-contrast lane dividers.
+- Bright, distinguishable player and enemy vehicles.
+- Compact arcade-style HUD.
+- Clear start, pause, and game-over overlays.
+- Responsive menus and large touch targets on mobile (at least 48 × 48
+  CSS pixels).
+
+Do not use copyrighted game assets, logos, or copied artwork. Prefer
+original, generated, or properly licensed assets, and record the source
+and license of any third-party asset. If sprites are not yet available,
+use simple Canvas-drawn placeholder cars and replace them later without
+changing game logic.
+
+Sound should be optional and have independent sound/music settings. Do
+not autoplay audio before a user interaction.
+
+## 10. Code quality and implementation rules
+
+- Inspect the repository and its existing conventions before editing.
+- Preserve working functionality; avoid unrelated rewrites.
+- Use clear, descriptive names and small, focused modules.
+- Keep game configuration values in `gameConfig.js` rather than
+  scattering magic numbers.
+- Keep React state updates out of the per-frame loop. Do not use React
+  state for values that change every animation frame; push HUD values to
+  React only when they change, or at a throttled rate.
+- Avoid unnecessary dependencies.
+- Handle errors explicitly and provide useful user-facing messages.
+- Keep secrets in `.env` files and provide `.env.example` with
+  placeholder values only.
+- Never commit real credentials, tokens, private keys, or production
+  secrets.
+- Add comments for non-obvious game math and architectural decisions,
+  not for every line.
+- Keep documentation, this file, and setup instructions current.
+
+## 11. Testing requirements
+
+Add tests as the project grows. Engine and system tests (Vitest) must
+not depend on a real Canvas or browser; keep logic testable without
+rendering.
+
+At minimum, verify:
+
+- Lane changes left and right, and no movement past the outer lanes.
+- Tap and hold behavior, including hold-repeat timing.
+- Keyboard and touch input mapping to the same actions.
+- Enemy spawn lane validity, spawn spacing, and that a passable lane
+  always exists.
+- Collision detection, including edge-contact behavior.
+- Score formula and difficulty progression, including caps.
+- Fixed-timestep behavior at different frame rates.
+- Pause/resume, auto-pause on visibility change, and restart state
+  transitions.
+- Game loop cleanup on unmount.
+- Responsive Canvas resizing and device-pixel-ratio handling.
+- Local best-score persistence and invalid-storage recovery.
+- Offline launch after initial caching (Playwright).
+
+Manually test:
+
+- Desktop keyboard controls.
+- Mobile touch controls.
+- Tablet layout.
+- Portrait and landscape orientations.
+- Different browser sizes and refresh rates (60 Hz and 120 Hz+).
+- Offline gameplay after the initial online visit.
+- PWA installation and update behavior.
+
+## 12. Commands
+
+Keep this section current as scripts are added.
+
+```text
+# client/ (scaffolded)
+npm install
+npm run dev          # Vite dev server on http://localhost:5173
+npm run build        # production build
+npm run preview      # serve the production build (use for PWA/offline checks)
+npm test             # Vitest, single run
+npm run test:watch   # Vitest, watch mode
+npm run lint         # oxlint
+
+# client/ (planned, Phase 4)
+npm run test:e2e     # Playwright
+
+# server/ (planned, Phase 5)
+npm install
+npm run dev
+npm test
+```
+
+The Claude desktop app's browser preview can start the client from
+`.claude/launch.json` (configuration `client`).
+
+The service worker is only active in the production build, so test PWA
+and offline behavior with `npm run build` then `npm run preview`.
+
+## 13. Development workflow for Claude Code
+
+For each task:
+
+1. Inspect the current repository, relevant files, package scripts, and
+   existing implementation.
+2. Identify the smallest coherent change that satisfies the request.
+3. Briefly state the intended approach before making substantial
+   changes.
+4. Implement the change using the existing project conventions.
+5. Run relevant tests, linting, and build commands when available.
+6. Fix regressions caused by the change.
+7. Summarize files changed, behavior added, commands run, and any
+   remaining issues.
+8. If blocked by missing credentials, assets, or user decisions, explain
+   exactly what is needed. Do not invent values or claim an integration
+   works without testing it.
+
+Do not mark a phase complete merely because files were created. Verify
+that the feature runs and behaves as intended.
+
+## 14. Recommended implementation order
+
+### Phase 1 — Playable foundation
+
+- Initialize git if the repository is not yet a git repository.
+- Create the Vite React application in `client/` if it does not exist.
+- Set up Tailwind, ESLint, and Vitest.
+- Create the responsive game page and Canvas with the 180 × 320 logical
+  resolution.
+- Draw the road and three lanes.
+- Draw the player car.
+- Implement the fixed-timestep game loop.
+- Implement lane-based left/right keyboard controls.
+- Add mobile touch buttons with tap and hold behavior.
+
+### Phase 2 — Core racing mechanics
+
+- Add enemy vehicle spawning.
+- Add enemy movement and cleanup.
+- Add collision detection.
+- Add score and distance tracking.
+- Add progressive difficulty.
+- Add game-over and restart behavior.
+- Add pause/resume, including auto-pause.
+
+### Phase 3 — Game experience
+
+- Add main menu and instructions.
+- Add HUD and best score.
+- Add sound effects and settings.
+- Improve sprites, animations, and visual feedback.
+- Tune difficulty and gameplay feel.
+
+### Phase 4 — PWA
+
+- Configure manifest and icons.
+- Configure service worker and asset caching.
+- Add Playwright and offline tests.
+- Verify installability.
+- Verify offline gameplay and update handling.
+
+### Phase 5 — Backend (after MVP)
+
+- Add Express API and MongoDB connection.
+- Add optional accounts and player profiles.
+- Add leaderboard and score persistence.
+- Add validation, security controls, and tests.
+
+### Phase 6 — Release
+
+- Test desktop, tablet, and mobile.
+- Optimize performance and asset size.
+- Deploy frontend and backend.
+- Document environment variables and deployment steps.
+- Verify the production PWA and offline behavior.
+
+## 15. Definition of done for the first MVP
+
+The MVP is complete only when:
+
+- A player can start a game from a clear start screen.
+- The road scrolls continuously across supported screen sizes.
+- The player can change lanes using keyboard and touch controls,
+  including tap and hold.
+- Enemy vehicles spawn and move correctly, always leaving a passable
+  lane.
+- Collisions end the run.
+- Score increases according to the documented scoring formula.
+- Difficulty increases progressively and is capped.
+- Pause, auto-pause, resume, game over, and restart work.
+- Best score persists locally.
+- The layout is usable on desktop, tablet, and mobile.
+- Unit tests and lint pass, and the production build succeeds.
+- PWA installation and offline launch after initial caching are
+  verified.
+
+**Guiding principle:** Build a small, reliable, enjoyable arcade racer
+first. Add persistence, accounts, customization, and online features
+only after the core game is fun and stable.
