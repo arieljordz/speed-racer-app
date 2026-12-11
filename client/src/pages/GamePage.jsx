@@ -8,6 +8,8 @@ import { MainMenu } from '../components/MainMenu.jsx'
 import { MobileControls } from '../components/MobileControls.jsx'
 import { PauseOverlay } from '../components/PauseOverlay.jsx'
 import { SettingsPanel } from '../components/SettingsPanel.jsx'
+import { UpdatePrompt } from '../components/UpdatePrompt.jsx'
+import { canShowPwaNotice } from '../pwa/updatePolicy.js'
 import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
 import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
@@ -152,6 +154,8 @@ export function GamePage() {
           />
         )}
         {overlay}
+        {/* Hidden while a menu panel is open: it would cover the panel's Back button. */}
+        <UpdatePrompt visible={canShowPwaNotice(gameState) && !activePanel} />
       </GameCanvas>
       {isTouch && <MobileControls input={engine.input} />}
     </main>

@@ -466,10 +466,12 @@ npm run build        # production build
 npm run preview      # serve the production build (use for PWA/offline checks)
 npm test             # Vitest, single run
 npm run test:watch   # Vitest, watch mode
+npm run test:e2e     # Playwright (builds, then tests the production preview)
 npm run lint         # oxlint
+npm run icons        # regenerate PWA icons in public/icons/
 
-# client/ (planned, Phase 4)
-npm run test:e2e     # Playwright
+# First Playwright run on a machine:
+npx playwright install chromium
 
 # server/ (planned, Phase 5)
 npm install
@@ -478,7 +480,9 @@ npm test
 ```
 
 The Claude desktop app's browser preview can start the client from
-`.claude/launch.json` (configuration `client`).
+`.claude/launch.json`: `client` (dev server) or `client-preview`
+(production build on port 4173, which has the service worker; run
+`npm run build` first).
 
 The service worker is only active in the production build, so test PWA
 and offline behavior with `npm run build` then `npm run preview`.

@@ -3,11 +3,24 @@
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
 Dodge traffic across three lanes; the road keeps getting faster.
 
-**Status:** Phases 1–3 done: a complete Classic mode with traffic,
+**Status:** Phases 1–4 done: a complete Classic mode with traffic,
 collisions, scoring, rising difficulty, a main menu (How to Play, High
 Scores, Settings), chiptune sound effects and music, pixel-art cars and
-scenery, and crash and score effects. Phase 4 (installable PWA, offline
-play) is next.
+scenery, and crash and score effects. It installs as an app and plays
+offline after the first visit. Phase 5 (backend and global leaderboard)
+is next.
+
+## Install and offline play
+
+Retro Racing is a Progressive Web App. After the first visit the whole
+game is cached, and a "Ready to play offline" notice appears.
+
+- **Desktop Chrome or Edge:** use the install icon in the address bar.
+- **Android Chrome:** menu → *Add to Home screen* / *Install app*.
+- **iPhone/iPad Safari:** Share → *Add to Home Screen*.
+
+When a new version is published, the game shows "A new version is ready"
+on the menu or game-over screen. It never reloads in the middle of a run.
 
 All art and audio are original and generated in code: sprites are drawn
 from character maps and sounds are synthesized with the Web Audio API.
@@ -26,7 +39,9 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. The service worker only exists in
+production builds; to try installing and offline play locally, run
+`npm run build` and `npm run preview`, then open http://localhost:4173.
 
 ## Controls
 
