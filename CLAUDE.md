@@ -449,11 +449,25 @@ Game art uses a smooth, cel-shaded cartoon style, like an animated show:
 - Dark surrounding page background around the game area.
 - Bright, distinguishable player and enemy vehicles. Selectable racers
   carry a white roof roundel that traffic never has.
-- Menus and HUD keep the compact retro arcade look.
-- Compact arcade-style HUD.
+- Menus and HUD mix the two styles: cartoon shapes (navy panels, thick
+  ink outlines, a solid "3D" bottom edge that buttons sink into when
+  pressed) with arcade energy (Bungee caps, big numbers). The design
+  tokens (colors, fonts, animations) are in `@theme` in `src/index.css`,
+  with the shared classes beside them (`menu-button`, `icon-button`,
+  `panel-card`, `hud-chip`, `screen-title`, ...). Use these instead of
+  raw colors so every screen stays consistent.
+- Fonts: Bungee (display: titles, numbers, buttons) and Rubik (body),
+  both SIL OFL, self-hosted through `@fontsource` (Latin subset, woff2
+  precached), so they work offline and need no CSP change.
+- Icons are hand-drawn inline SVGs in `components/icons.jsx`; there is no
+  icon library. Icon-only buttons always have an `aria-label`.
+- HUD: score and best top-left, pause top-right, speedometer (and the
+  bonus multiplier) bottom-left below the car, so the road ahead stays
+  clear. The race HUD shows position, timer and a track bar with a dot
+  per racer.
 - Clear start, pause, and game-over overlays.
-- Responsive menus and large touch targets on mobile (at least 48 × 48
-  CSS pixels).
+- Responsive menus and large touch targets everywhere (at least 48 × 48
+  CSS pixels; the layout e2e test checks the main menu).
 
 Do not use copyrighted game assets, logos, or copied artwork. Prefer
 original, generated, or properly licensed assets, and record the source

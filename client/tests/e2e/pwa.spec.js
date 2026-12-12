@@ -61,10 +61,10 @@ test('launches and plays offline after the first visit', async ({ page, context 
   await page.reload()
   await expect(page.getByRole('heading', { name: /retro\s*racing/i })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
   await expect
-    .poll(async () => Number(await page.locator('dl dd').first().innerText()), { timeout: 10_000 })
+    .poll(async () => Number(await page.getByTestId('hud-score').innerText()), { timeout: 10_000 })
     .toBeGreaterThan(5)
 
   await context.setOffline(false)
@@ -83,6 +83,6 @@ test('hides notices while a menu panel is open', async ({ page }) => {
 test('does not show notices during a run', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Ready to play offline.')).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByText('Ready to play offline.')).toBeHidden()
 })

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 
-const hudScore = async (page) => Number(await page.locator('dl dd').first().innerText())
+const hudScore = async (page) => Number(await page.getByTestId('hud-score').innerText())
 
 test.describe('gameplay', () => {
   test('starts a run from the main menu and scores points', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: /retro\s*racing/i })).toBeVisible()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
 
     await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
     await expect.poll(() => hudScore(page), { timeout: 10_000 }).toBeGreaterThan(5)
@@ -14,7 +14,7 @@ test.describe('gameplay', () => {
 
   test('pauses with the pause button and resumes', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await page.getByRole('button', { name: 'Pause game' }).click()
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
 
@@ -27,10 +27,35 @@ test.describe('gameplay', () => {
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeHidden()
   })
 
+  test('mutes music from the pause screen without leaving the run', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.getByRole('button', { name: 'Pause game' }).click()
+    const music = page.getByRole('switch', { name: 'Music' })
+    await expect(music).toHaveAttribute('aria-checked', 'true')
+    await music.click()
+    await expect(music).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
+
+    // The same setting, as the Settings screen shows it.
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByRole('switch', { name: 'Music' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  test('restarts a run from the pause screen', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect.poll(() => hudScore(page), { timeout: 10_000 }).toBeGreaterThan(20)
+    await page.getByRole('button', { name: 'Pause game' }).click()
+    await page.getByRole('button', { name: 'Restart' }).click()
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeHidden()
+    expect(await hudScore(page)).toBeLessThan(20)
+  })
+
   test('pauses and resumes with the keyboard', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard controls are a desktop feature')
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -39,7 +64,7 @@ test.describe('gameplay', () => {
 
   test('ends the run on a crash and records it in the high scores', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
 
     // Without steering, traffic in the middle lane soon hits the player.
     await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 45_000 })
@@ -53,9 +78,9 @@ test.describe('gameplay', () => {
 
   test('restarts after game over', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 45_000 })
-    await page.getByRole('button', { name: 'Restart' }).click()
+    await page.getByRole('button', { name: 'Play again' }).click()
     await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
   })
 })
@@ -66,7 +91,7 @@ test.describe('menus and settings', () => {
     await page.getByRole('button', { name: 'How to play' }).click()
     await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible()
     await page.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
   })
 
   test('keeps settings after a reload', async ({ page }) => {
@@ -93,7 +118,7 @@ test.describe('controls by device', () => {
 
   test('accelerates and brakes, showing the score bonus', async ({ page, isMobile }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     const bonus = page.getByText(/^x\d\.\d$/)
     await expect(bonus).toHaveText('x1.0')
     if (isMobile) {
@@ -119,7 +144,7 @@ test.describe('controls by device', () => {
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('switch', { name: 'Speed controls' }).click()
     await page.getByRole('button', { name: 'Back' }).click()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Accelerate' })).toHaveCount(0)
     await expect(page.getByText(/^x\d\.\d$/)).toHaveCount(0)
     if (isMobile) await expect(page.getByRole('button', { name: 'Move left' })).toBeVisible()
@@ -155,7 +180,7 @@ test.describe('garage', () => {
     await expect(page.getByText('Vega #12')).toBeVisible()
 
     // The chosen racer plays like any other.
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
   })
 

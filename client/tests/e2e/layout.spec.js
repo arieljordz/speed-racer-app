@@ -10,7 +10,7 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
 test.describe('responsive layout', () => {
   test('keeps the game area 9:16, fully on screen', async ({ page }) => {
     await page.goto('/')
-    const canvas = page.locator('canvas')
+    const canvas = page.getByRole('img', { name: 'Retro Racing game area' })
     await expect(canvas).toBeVisible()
     const rect = await box(canvas)
     const viewport = page.viewportSize()
@@ -26,7 +26,7 @@ test.describe('responsive layout', () => {
 
   test('renders a crisp canvas for the device pixel ratio', async ({ page }) => {
     await page.goto('/')
-    const { backing, css, dpr } = await page.locator('canvas').evaluate((c) => ({
+    const { backing, css, dpr } = await page.getByRole('img', { name: 'Retro Racing game area' }).evaluate((c) => ({
       backing: c.width,
       css: c.getBoundingClientRect().width,
       dpr: window.devicePixelRatio,
@@ -38,8 +38,8 @@ test.describe('responsive layout', () => {
   test('touch controls are large and do not cover the game', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch controls only appear on touch devices')
     await page.goto('/')
-    await page.getByRole('button', { name: 'Start' }).click()
-    const game = await box(page.locator('canvas'))
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    const game = await box(page.getByRole('img', { name: 'Retro Racing game area' }))
     const viewport = page.viewportSize()
     const controls = []
     for (const name of ['Move left', 'Move right', 'Brake', 'Accelerate']) {
@@ -58,7 +58,7 @@ test.describe('responsive layout', () => {
     expect(Math.min(brake.x, gas.x)).toBeGreaterThan(right.x)
   })
 
-  test('menu buttons meet the 48 px touch target and fit on screen', async ({ page, isMobile }) => {
+  test('menu buttons meet the 48 px touch target and fit on screen', async ({ page }) => {
     await page.goto('/')
     const viewport = page.viewportSize()
     const buttons = page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')
@@ -66,7 +66,7 @@ test.describe('responsive layout', () => {
     expect(count).toBeGreaterThan(0)
     for (let i = 0; i < count; i++) {
       const rect = await box(buttons.nth(i))
-      if (isMobile) expect(rect.height).toBeGreaterThanOrEqual(44)
+      expect(rect.height).toBeGreaterThanOrEqual(48)
       expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height)
     }
   })
