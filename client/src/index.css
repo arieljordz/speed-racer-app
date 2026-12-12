@@ -1,9 +1,92 @@
 @import 'tailwindcss';
+/* Self-hosted (SIL OFL), Latin only, so they are precached and work offline. */
+@import '@fontsource/bungee/latin-400.css';
+@import '@fontsource/rubik/latin-400.css';
+@import '@fontsource/rubik/latin-500.css';
+@import '@fontsource/rubik/latin-700.css';
+
+/*
+ * Design tokens. Cartoon shapes (navy panels, thick ink outlines, a solid
+ * "3D" bottom edge) with arcade energy (Bungee caps, big numbers).
+ */
+@theme {
+  --font-sans: 'Rubik', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bungee', 'Rubik', system-ui, sans-serif;
+
+  --color-ink: #070918;
+  --color-page: #0b0d17;
+  --color-panel: #14183a;
+  --color-panel-raised: #252b5e;
+  --color-panel-hover: #323a7a;
+  --color-primary: #ffd23f;
+  --color-primary-light: #ffe27a;
+  --color-sky: #3ec7ff;
+  --color-sky-light: #7ad8ff;
+  --color-go: #3ddc84;
+  --color-stop: #ff5a5f;
+  --color-muted: #a9b0dd;
+
+  --animate-panel-in: panel-in 180ms ease-out;
+  --animate-bump: bump 260ms ease-out;
+  --animate-ribbon: ribbon 1.2s ease-in-out infinite;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ribbon {
+  50% {
+    transform: rotate(-3deg) scale(1.06);
+  }
+}
+
+/*
+ * Chunky cartoon button: ink outline and a solid bottom edge that it sinks
+ * into when pressed. Every touch target is at least 48px. The variants
+ * (menu-button, icon-button, ...) build on it in @layer components.
+ */
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-[3px] border-ink px-4 py-1.5 font-display text-base leading-none tracking-wide uppercase select-none;
+  @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white;
+  box-shadow: 0 4px 0 var(--color-ink);
+
+  &:active {
+    box-shadow: 0 1px 0 var(--color-ink);
+  }
+
+  & > svg {
+    width: 1.25em;
+    height: 1.25em;
+    flex-shrink: 0;
+  }
+
+  /* The button visibly sinks when pressed, unless motion is reduced. */
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 60ms ease-out,
+      box-shadow 60ms ease-out,
+      background-color 120ms;
+
+    &:active {
+      transform: translateY(3px);
+    }
+  }
+}
 
 :root {
   color-scheme: dark;
-  background: #0b0d17;
-  font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
+  background: var(--color-page);
+  font-family: var(--font-sans);
 }
 
 html,
@@ -112,13 +195,61 @@ body {
 
 @layer components {
   .menu-button {
-    @apply min-h-12 min-w-32 rounded border-2 border-yellow-300 bg-yellow-300 px-5 py-2 text-lg font-bold tracking-widest text-black uppercase;
-    @apply hover:bg-yellow-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white;
+    @apply btn min-w-36 bg-primary px-6 text-xl text-ink hover:bg-primary-light;
   }
 
   .menu-button-secondary {
-    @apply min-h-11 min-w-32 rounded border-2 border-white/40 bg-black/40 px-4 py-1.5 text-sm font-bold tracking-widest text-white uppercase;
-    @apply hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-yellow-300;
+    @apply btn min-w-36 bg-panel-raised text-white hover:bg-panel-hover;
+  }
+
+  .menu-button-sky {
+    @apply btn min-w-36 bg-sky text-ink hover:bg-sky-light;
+  }
+
+  /* Square icon-only button; always give it an aria-label. */
+  .icon-button {
+    @apply btn size-12 bg-panel-raised p-0 text-white hover:bg-panel-hover;
+  }
+
+  .icon-button > svg {
+    @apply size-6;
+  }
+
+  /* One of a group of options (tabs); the chosen one has aria-pressed. */
+  .segment-button {
+    @apply btn bg-panel-raised px-2 text-sm text-white hover:bg-panel-hover aria-pressed:bg-primary aria-pressed:text-ink;
+  }
+
+  /* Smaller button for notices and inline actions; still 48px tall. */
+  .small-button {
+    @apply btn bg-panel-raised px-3 text-sm text-white hover:bg-panel-hover;
+  }
+
+  /* A raised card for grouping content inside menu screens. */
+  .panel-card {
+    @apply rounded-2xl border-[3px] border-ink bg-panel p-3;
+    box-shadow: 0 4px 0 var(--color-ink);
+  }
+
+  /* Semi-transparent HUD chip over the road. */
+  .hud-chip {
+    @apply rounded-xl border-2 border-ink/80 bg-panel/80 text-white;
+    box-shadow: 0 2px 0 rgb(7 9 24 / 0.8);
+  }
+
+  /* Screen titles: display font with a cartoon ink outline. */
+  .screen-title {
+    @apply font-display tracking-wide text-primary uppercase;
+    text-shadow:
+      0 3px 0 var(--color-ink),
+      2px 0 0 var(--color-ink),
+      -2px 0 0 var(--color-ink),
+      0 -2px 0 var(--color-ink);
+  }
+
+  /* Translucent backdrop behind full-screen overlays. */
+  .overlay-backdrop {
+    background: rgb(11 13 23 / 0.78);
   }
 }
 
@@ -155,17 +286,17 @@ body {
 
 /* Text fields in multiplayer menus. */
 .mp-input {
-  min-height: 2.75rem;
-  border-radius: 0.25rem;
-  border: 2px solid rgb(255 255 255 / 0.4);
-  background: rgb(0 0 0 / 0.5);
-  padding: 0.25rem 0.5rem;
+  min-height: 3rem;
+  border-radius: 0.75rem;
+  border: 3px solid var(--color-ink);
+  background: var(--color-page);
+  padding: 0.25rem 0.75rem;
   font: inherit;
   font-weight: 700;
   color: white;
 }
 
 .mp-input:focus-visible {
-  outline: 2px solid #fde047;
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }

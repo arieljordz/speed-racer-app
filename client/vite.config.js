@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // Precache everything the game needs, so it starts offline after
         // the first visit.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },
