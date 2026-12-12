@@ -126,6 +126,11 @@ export const EFFECTS = {
   // Screen shake at the moment of impact (skipped with reduced motion).
   shakeAmplitude: 3,
   shakeDuration: 0.35,
+  // Multiplayer: spark burst where two racers bump, and a lighter shake
+  // when it is your car (shake skipped with reduced motion).
+  bumpDuration: 0.45,
+  bumpShakeAmplitude: 1.5,
+  bumpShakeDuration: 0.25,
   // "+10" popups when a car is passed.
   popupDuration: 0.7,
   popupRise: 18,
@@ -175,6 +180,7 @@ export const COLORS = {
   outline: '#141821',
   crashOuter: '#ff8c1a',
   crashInner: '#ffe14d',
+  bumpFlash: '#ffffff',
   crashSmoke: '#d9dce3',
   crashSmokeOutline: '#6b7080',
   crashBolt: '#8d939f',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIFFICULTY, ENEMY, PLAYER, ROAD, SCORE, SPEED_CONTROL, WORLD, laneCenterX } from '../config/gameConfig.js'
+import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, ROAD, SCORE, SPEED_CONTROL, WORLD, laneCenterX } from '../config/gameConfig.js'
 import { ENEMY_MODELS } from '../render/sprites.js'
 import { formatRaceTime, ordinal, ROOM_CODE_PATTERN } from '../../components/multiplayer/format.js'
 import { loadIdentity, MP_STORAGE_KEY, MP_TOKEN_KEY } from '../../services/multiplayerClient.js'
@@ -98,6 +98,56 @@ describe('MultiplayerEngine', () => {
     const lanes = { ...info, raceId: 'r2', entrants: info.entrants.map((e, i) => ({ ...e, lane: 2 - i })) }
     other.engine.startRace(lanes, 'me')
     expect(other.engine.race.timeline.state.lane).toBe(2)
+  })
+
+  it('shows a spark burst between each pair of bumped racers', () => {
+    const { engine, info } = makeEngine()
+    const three = { ...info, entrants: [...info.entrants, { id: 'third', name: 'Third', racerId: 'veteran' }] }
+    engine.startRace(three, 'me')
+    const player = (id, x, distance, bumps = 0) => ({ id, tick: 1, lane: 0, x, distance, speed: 0, ghost: false, bumps, status: 'racing' })
+    const snapshot = (players) => engine.applySnapshot({ raceId: 'r1', players })
+
+    // The first snapshot only sets each rival's count: no burst.
+    snapshot([player('me', laneX(0), 0, 0), player('rival', laneX(1), 0, 2), player('third', laneX(3), 400, 0)])
+    expect(engine.race.bumps).toEqual([])
+
+    // We bump the rival beside us.
+    snapshot([player('me', laneX(0), 0, 1), player('rival', laneX(1), 0, 3), player('third', laneX(3), 400, 0)])
+    expect(engine.race.bumps.map(({ a, b }) => [a, b])).toEqual([['me', 'rival']])
+
+    // Two rivals bump each other; nothing new for us.
+    snapshot([player('me', laneX(0), 0, 1), player('rival', laneX(1), 0, 4), player('third', laneX(3), 400, 1)])
+    expect(engine.race.bumps.map(({ a, b }) => [a, b])).toEqual([['me', 'rival'], ['rival', 'third']])
+  })
+
+  it('removes bursts once they have played', () => {
+    const { engine, info } = makeEngine()
+    engine.startRace(info, 'me')
+    engine.race.bumps.push({ a: 'me', b: null, startedAt: performance.now() - (EFFECTS.bumpDuration + 0.1) * 1000 })
+    const ctx = new Proxy({}, { get: (target, key) => (key in target ? target[key] : () => {}), set: (target, key, value) => ((target[key] = value), true) })
+    engine.drawBumps(ctx, 0)
+    expect(engine.race.bumps).toEqual([])
+  })
+
+  it('shakes the screen when we are bumped, unless motion is reduced', () => {
+    const bumpedState = () => {
+      const server = new RacerTimeline(77, { lane: 0 })
+      server.advanceTo(60)
+      server.addBump(60)
+      server.advanceTo(100)
+      return cloneRacerState(server.state)
+    }
+    const shaking = makeEngine()
+    shaking.engine.startRace(shaking.info, 'me')
+    shaking.engine.applyServerState({ state: bumpedState() })
+    expect(shaking.engine.race.shakeAt).not.toBeNull()
+
+    const calm = makeEngine()
+    calm.engine.setReducedMotion(true)
+    calm.engine.startRace(calm.info, 'me')
+    calm.engine.applyServerState({ state: bumpedState() })
+    expect(calm.engine.race.shakeAt).toBeNull()
+    expect(calm.events).toContain('bump')
   })
 
   it('plays a bump when the server re-syncs it, without predicting one', () => {

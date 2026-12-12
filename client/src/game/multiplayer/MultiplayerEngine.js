@@ -1,7 +1,7 @@
 import { COLORS, EFFECTS, ENEMY, MOTION, WORLD } from '../config/gameConfig.js'
 import { getRacer } from '../config/racers.js'
 import { Road } from '../entities/Road.js'
-import { drawBrakeLights, drawCrash } from '../render/effects.js'
+import { drawBrakeLights, drawBump, drawCrash, shakeOffset } from '../render/effects.js'
 import { ENEMY_MODELS, TREAD_FRAMES, TREAD_STEP, drawCar, drawRacer } from '../render/sprites.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { FINISH_UNITS, PLAYER_Y, RACE_RULES, RacerTimeline, laneX, startLaneFor, statesMatch } from './raceSim.js'
@@ -18,6 +18,8 @@ const PROTECTED_ALPHA = 0.45
 // The client keeps 3 s of history so it can replay its own inputs on top
 // of a slightly old server state.
 const CLIENT_REWIND_TICKS = 180
+// Most bump bursts shown at once.
+const MAX_BUMP_EFFECTS = 6
 
 export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', bump: 'bump', finish: 'finish' }
 
@@ -112,6 +114,11 @@ export class MultiplayerEngine {
       crash: null,
       lastCrashes: timeline.state.crashes,
       lastBumps: timeline.state.bumps,
+      // Our bump count as the last snapshot gave it (bursts come from snapshots).
+      snapshotBumps: timeline.state.bumps,
+      // Spark bursts: { a, b, startedAt }, a and b racer ids (b may be null).
+      bumps: [],
+      shakeAt: null,
       lastPassed: timeline.state.carsPassed,
       finishedNotified: timeline.state.finished,
     }
@@ -220,7 +227,10 @@ export class MultiplayerEngine {
     this.corrections++
     timeline.resetTo(state, Math.max(timeline.state.tick, state.tick))
     // Bumps only ever arrive this way (they are not predicted).
-    if (timeline.state.bumps > race.lastBumps) this.onEvent(MP_EVENT.bump)
+    if (timeline.state.bumps > race.lastBumps) {
+      this.onEvent(MP_EVENT.bump)
+      if (!this.reducedMotion) race.shakeAt = performance.now()
+    }
     race.lastBumps = timeline.state.bumps
     race.lastCrashes = timeline.state.crashes
     race.lastPassed = timeline.state.carsPassed
@@ -231,15 +241,84 @@ export class MultiplayerEngine {
     const race = this.race
     if (!race || snapshot.raceId !== race.raceId) return
     const now = performance.now()
+    // Racers whose bump count went up since the last snapshot. A bump
+    // always hits two cars, and the server reports both at once.
+    const bumped = []
     for (const p of snapshot.players) {
-      if (p.id === race.selfId) continue
+      const bumps = p.bumps ?? 0
+      if (p.id === race.selfId) {
+        if (bumps > race.snapshotBumps) bumped.push(p.id)
+        race.snapshotBumps = Math.max(race.snapshotBumps, bumps)
+        continue
+      }
       const rival = race.rivals.get(p.id)
       if (rival) {
+        if (bumps > (rival.bumps ?? 0)) bumped.push(p.id)
         Object.assign(rival, p, { receivedAt: now })
       } else {
         race.rivals.set(p.id, { ...p, drawX: p.x, receivedAt: now })
       }
     }
+    if (bumped.length > 0) this.addBumpEffects(bumped, now)
+  }
+
+  /**
+   * Pairs bumped racers (each with the nearest other one bumped at the same
+   * time) and starts a spark burst between each pair. The burst follows the
+   * two cars, so it stays at the contact point as they move apart.
+   */
+  addBumpEffects(ids, now) {
+    const race = this.race
+    const distance = race.timeline.state.distance
+    const left = ids.slice()
+    while (left.length > 0) {
+      const a = left.shift()
+      const pa = this.racerScreenPos(a, distance)
+      let best = -1
+      let bestGap = Infinity
+      for (let i = 0; i < left.length; i++) {
+        const pb = this.racerScreenPos(left[i], distance)
+        const gap = pa && pb ? Math.abs(pa.x - pb.x) + Math.abs(pa.y - pb.y) : Infinity
+        if (gap < bestGap) {
+          bestGap = gap
+          best = i
+        }
+      }
+      const b = best >= 0 ? left.splice(best, 1)[0] : null
+      race.bumps.push({ a, b, startedAt: now })
+      if (race.bumps.length > MAX_BUMP_EFFECTS) race.bumps.shift()
+    }
+  }
+
+  /** Centre of a racer's car on screen, or null if unknown. */
+  racerScreenPos(id, myDistance) {
+    const race = this.race
+    const centre = RACE_RULES.playerHeight / 2
+    if (id === race.selfId) return { x: race.timeline.state.x, y: PLAYER_Y + centre }
+    const rival = race.rivals.get(id)
+    if (!rival) return null
+    const offset = (this.rivalDistance(rival) - myDistance) * RACE_RULES.relativeSpeed
+    return { x: rival.drawX, y: PLAYER_Y - offset + centre }
+  }
+
+  drawBumps(ctx, distance) {
+    const race = this.race
+    const now = performance.now()
+    let kept = 0
+    for (const fx of race.bumps) {
+      const time = (now - fx.startedAt) / 1000
+      if (time >= EFFECTS.bumpDuration) continue
+      race.bumps[kept++] = fx
+      const pa = this.racerScreenPos(fx.a, distance)
+      if (!pa) continue
+      const pb = fx.b ? this.racerScreenPos(fx.b, distance) : null
+      // Between the two cars; alone, on the car itself.
+      const x = pb ? (pa.x + pb.x) / 2 : pa.x
+      const y = pb ? (pa.y + pb.y) / 2 : pa.y
+      if (y < -20 || y > WORLD.height + 20) continue
+      drawBump(ctx, x, y, time / EFFECTS.bumpDuration, time)
+    }
+    race.bumps.length = kept
   }
 
   /** A rival's distance now, extrapolated from their last snapshot. */
@@ -283,6 +362,24 @@ export class MultiplayerEngine {
   render() {
     const ctx = this.ctx
     if (!ctx) return
+    const race = this.race
+    let shake = null
+    if (race?.shakeAt != null) {
+      const time = (performance.now() - race.shakeAt) / 1000
+      if (time >= EFFECTS.bumpShakeDuration) race.shakeAt = null
+      else shake = shakeOffset(time, EFFECTS.bumpShakeAmplitude, EFFECTS.bumpShakeDuration)
+    }
+    if (!shake) {
+      this.drawScene(ctx)
+      return
+    }
+    ctx.save()
+    ctx.translate(shake[0], shake[1])
+    this.drawScene(ctx)
+    ctx.restore()
+  }
+
+  drawScene(ctx) {
     ctx.fillStyle = COLORS.background
     ctx.fillRect(0, 0, WORLD.width, WORLD.height)
 
@@ -336,6 +433,8 @@ export class MultiplayerEngine {
       drawBrakeLights(ctx, s.x, PLAYER_Y, RACE_RULES.playerWidth, RACE_RULES.playerHeight)
     }
     ctx.restore()
+
+    this.drawBumps(ctx, distance)
 
     if (race.crash) {
       const time = (performance.now() - race.crash.startedAt) / 1000

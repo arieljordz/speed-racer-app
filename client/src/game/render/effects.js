@@ -110,10 +110,64 @@ export function drawPopup(ctx, popup) {
   ctx.restore()
 }
 
+/**
+ * Spark burst where two racers bump: lighter and quicker than a crash, so
+ * the two never look alike. `progress` runs 0..1 over bumpDuration: a
+ * white ring flashes out, a small star pops and shrinks, and sparks fly
+ * sideways.
+ */
+export function drawBump(ctx, x, y, progress, time) {
+  const fade = 1 - progress
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  // Flash ring.
+  ctx.globalAlpha = fade * 0.9
+  ctx.beginPath()
+  ctx.arc(x, y, 3 + progress * 11, 0, Math.PI * 2)
+  ctx.lineWidth = 1.6 * fade + 0.3
+  ctx.strokeStyle = COLORS.bumpFlash
+  ctx.stroke()
+
+  // Sparks: short dashes flying out, mostly sideways (cars meet side on).
+  ctx.globalAlpha = fade
+  ctx.strokeStyle = COLORS.crashInner
+  ctx.lineWidth = 1.2
+  for (let i = 0; i < 6; i++) {
+    const side = i < 3 ? -1 : 1
+    const spread = ((i % 3) - 1) * 0.45
+    const dx = side * Math.cos(spread)
+    const dy = Math.sin(spread)
+    const r1 = 4 + progress * 12
+    const r2 = r1 + 4 * fade
+    ctx.beginPath()
+    ctx.moveTo(x + dx * r1, y + dy * r1)
+    ctx.lineTo(x + dx * r2, y + dy * r2)
+    ctx.stroke()
+  }
+
+  // Star: pops up fast, then shrinks away.
+  const size = progress < 0.2 ? (progress / 0.2) * 7.5 : 7.5 * (1 - (progress - 0.2) / 0.8)
+  if (size > 0.3) {
+    ctx.globalAlpha = 1
+    starPath(ctx, x, y, size, size * 0.45, 6, time * 3)
+    ctx.fillStyle = COLORS.bumpFlash
+    ctx.fill()
+    ctx.lineWidth = 0.9
+    ctx.strokeStyle = COLORS.outline
+    ctx.stroke()
+    starPath(ctx, x, y, size * 0.5, size * 0.25, 6, time * 3)
+    ctx.fillStyle = COLORS.crashInner
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 /** Screen-shake offset for the moment of impact; zero once it has settled. */
-export function shakeOffset(time) {
-  if (time >= EFFECTS.shakeDuration) return [0, 0]
-  const amplitude = EFFECTS.shakeAmplitude * (1 - time / EFFECTS.shakeDuration)
+export function shakeOffset(time, maxAmplitude = EFFECTS.shakeAmplitude, duration = EFFECTS.shakeDuration) {
+  if (time >= duration) return [0, 0]
+  const amplitude = maxAmplitude * (1 - time / duration)
   return [amplitude * Math.sin(time * 90), amplitude * Math.cos(time * 71)]
 }
 

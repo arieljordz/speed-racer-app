@@ -432,7 +432,11 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   timelines as an event (`addBump`), which replays them like a late input.
   Clients never predict bumps; the server re-syncs bumped players at once,
   so a bump lands about 0.3 s after contact. Timelines keep `historyTicks`
-  of states for this. Bumps are shown in results but not saved.
+  of states for this. Bumps are shown in results but not saved. Clients
+  see a bump as a spark burst between the two cars (`drawBump`, from the
+  bump counts in snapshots, so bumps between rivals show too), plus a
+  sound, a short vibration and a light screen shake when it is their own
+  car (no shake with reduced motion).
 - **State.** Rooms, matchmaking and races live in server memory (single
   instance); finished races go to the `Race` collection and signed-in
   players' `Player.multiplayer` stats. Never store per-tick positions.
