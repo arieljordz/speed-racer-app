@@ -97,6 +97,26 @@ export const SERVER_EVENTS = [
 
 const ACK_TIMEOUT_MS = 8000
 
+// How often the server clock is re-measured while connected. Phones can
+// sleep without the socket noticing, so the clock must not depend on a
+// single measurement taken at connect.
+export const CLOCK_RESYNC_MS = 15_000
+
+// Events that start a countdown: re-measure the clock right away so every
+// device counts down from the same server time.
+const RESYNC_EVENTS = ['race_countdown', 'matchmaking_found']
+
+/**
+ * One time_sync round trip. Round-trip time comes from the monotonic
+ * clock; the offset is relative to the wall clock (Date.now), which keeps
+ * running while a phone sleeps. performance.now() does not on many phones,
+ * so an offset based on it falls behind by however long the device slept.
+ */
+export function clockSample({ sent, received, receivedWall, serverNow }) {
+  const rtt = received - sent
+  return { rtt, offset: serverNow + rtt / 2 - receivedWall }
+}
+
 /**
  * A thin wrapper over the socket: request/response calls with timeouts,
  * a shared server clock, and event subscription.
@@ -111,10 +131,15 @@ export class MultiplayerClient {
     this.socket = null
     this.generation = 0
     this.listeners = new Map()
-    // serverTime = performance.now() + clockOffset. Until the first sync,
-    // assume the clocks agree (the server also counts epoch milliseconds).
-    this.clockOffset = performance.timeOrigin
+    // serverTime = Date.now() + clockOffset. Until the first sync, assume
+    // the clocks agree (the server also counts epoch milliseconds).
+    this.clockOffset = 0
     this.rtt = 0
+    this.clockSync = null
+    this.resyncTimer = null
+    this.onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') this.syncClock()
+    }
   }
 
   async connect() {
@@ -141,6 +166,11 @@ export class MultiplayerClient {
     }
     socket.io.on('reconnect_attempt', () => socket === this.socket && this.dispatch('reconnecting'))
     socket.on('connect', () => this.syncClock())
+    for (const event of RESYNC_EVENTS) socket.on(event, () => socket === this.socket && this.syncClock())
+    // Waking a phone or returning to the tab: the old offset may be stale.
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibilityChange)
+    clearInterval(this.resyncTimer)
+    this.resyncTimer = setInterval(() => this.syncClock(), CLOCK_RESYNC_MS)
   }
 
   /** Saves a new display name; it is also sent when reconnecting. */
@@ -153,6 +183,9 @@ export class MultiplayerClient {
     this.generation++
     this.socket?.disconnect()
     this.socket = null
+    clearInterval(this.resyncTimer)
+    this.resyncTimer = null
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibilityChange)
   }
 
   get connected() {
@@ -194,17 +227,30 @@ export class MultiplayerClient {
    * Estimates the server clock from a few round trips, keeping the one
    * with the shortest round trip (the least affected by network delay).
    */
-  async syncClock(samples = 5) {
+  syncClock(samples = 5) {
+    // One measurement at a time: overlapping ones would only waste the
+    // server's rate limit.
+    if (!this.clockSync) {
+      this.clockSync = this.measureClock(samples).finally(() => {
+        this.clockSync = null
+      })
+    }
+    return this.clockSync
+  }
+
+  async measureClock(samples) {
     let best = null
     for (let i = 0; i < samples && this.socket?.connected; i++) {
+      const socket = this.socket
       const sent = performance.now()
       const reply = await new Promise((resolve) =>
-        this.socket.timeout(3000).emit('time_sync', (err, data) => resolve(err ? null : data)),
+        socket.timeout(3000).emit('time_sync', (err, data) => resolve(err ? null : data)),
       )
       const received = performance.now()
-      if (!reply) continue
-      const rtt = received - sent
-      if (!best || rtt < best.rtt) best = { rtt, offset: reply.serverNow + rtt / 2 - received }
+      const receivedWall = Date.now()
+      if (!reply || typeof reply.serverNow !== 'number') continue
+      const sample = clockSample({ sent, received, receivedWall, serverNow: reply.serverNow })
+      if (!best || sample.rtt < best.rtt) best = sample
     }
     if (best) {
       this.clockOffset = best.offset
@@ -215,6 +261,6 @@ export class MultiplayerClient {
 
   /** Current server time in epoch milliseconds. */
   serverNow() {
-    return performance.now() + this.clockOffset
+    return Date.now() + this.clockOffset
   }
 }
