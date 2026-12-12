@@ -193,14 +193,18 @@ describe('racing', () => {
     host.emit('player_input', { seq: 1, tick: 1, dir: -1 })
     // A forged input naming someone else is rejected by the schema.
     host.emit('player_input', { seq: 2, tick: 2, dir: 1, playerId: guests[0].you.id })
+    // Pedals arrive on their own event; a bad pedal value is rejected.
+    host.emit('player_pedal', { seq: 2, tick: 2, pedal: 1 })
+    guests[0].emit('player_pedal', { seq: 1, tick: 2, pedal: 5 })
     await new Promise((resolve) => setTimeout(resolve, 150))
     const snap = await next(guests[0], 'player_state_updated')
     const lanes = Object.fromEntries(snap.players.map((p) => [p.id, p.lane]))
     expect(lanes[host.you.id]).toBe(0)
     expect(lanes[guests[0].you.id]).toBe(1)
     const sync = await next(host, 'player_state_sync')
-    expect(sync.ackSeq).toBe(1)
+    expect(sync.ackSeq).toBe(2)
     expect(sync.state.lane).toBe(0)
+    expect(sync.state.pedal).toBe(1)
   })
 
   it('finishes the race, ranks players and saves the result', async () => {

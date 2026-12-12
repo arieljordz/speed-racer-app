@@ -78,6 +78,25 @@ export const DIFFICULTY = {
   maxDoubleChance: 0.35,
 }
 
+// Accelerate and brake. The difficulty ramp sets a cruise speed; holding
+// a pedal moves a speed factor away from 1 (cruise) and releasing eases it
+// back. Speed = cruise x factor, never above maxBoostSpeed when boosting.
+// Score per meter scales with speed: maxMultiplier at full boost,
+// minMultiplier at full brake, 1 at cruise. The server mirrors these in
+// server/src/config/gameRules.js.
+export const SPEED_CONTROL = {
+  boostFactor: 1.4,
+  brakeFactor: 0.5,
+  maxBoostSpeed: 400,
+  // Seconds from cruise to full boost, cruise to full brake, and to ease
+  // back to cruise after letting go.
+  boostTime: 1,
+  brakeTime: 0.5,
+  releaseTime: 0.8,
+  maxMultiplier: 2,
+  minMultiplier: 0.5,
+}
+
 const ENEMY_HEIGHT = 32
 
 export const ENEMY = {
@@ -160,6 +179,7 @@ export const COLORS = {
   exhaust: '#e4e7ee',
   speedStreak: '#ffffff',
   popup: '#ffe14d',
+  brakeLight: '#ff2a1a',
   popupShadow: '#141821',
 }
 

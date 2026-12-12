@@ -6,9 +6,11 @@ import {
   RACE_RULES,
   RacerTimeline,
   cloneRacerState,
+  courseAt,
   createRacerState,
   laneX,
   moveRacer,
+  setPedal,
   statesMatch,
   stepRacer,
 } from '../src/race/raceSim.js'
@@ -84,6 +86,65 @@ describe('shared race simulation', () => {
     expect(s.ghost).toBeGreaterThan(0)
   })
 
+  it('accelerates, brakes and eases back to course speed', () => {
+    const ghost = (s) => {
+      s.ghost = 1e9
+      return s
+    }
+    const cruise = ghost(createRacerState(3))
+    const boost = ghost(createRacerState(3))
+    const brake = ghost(createRacerState(3))
+    expect(setPedal(boost, 1)).toBe(true)
+    expect(setPedal(boost, 1)).toBe(false)
+    setPedal(brake, -1)
+    for (let i = 0; i < 90; i++) [cruise, boost, brake].forEach(stepRacer)
+    expect(boost.factor).toBe(RACE_RULES.boostFactor)
+    // Speed is set from the course speed at the start of the step.
+    const course = (s) => courseAt((s.distance - s.speed * RACE_RULES.step) / RACE_RULES.unitsPerMeter).speed
+    expect(cruise.speed).toBeCloseTo(course(cruise), 5)
+    expect(boost.speed).toBeCloseTo(course(boost) * RACE_RULES.boostFactor, 5)
+    expect(brake.speed).toBeCloseTo(course(brake) * RACE_RULES.brakeFactor, 5)
+    expect(boost.distance).toBeGreaterThan(cruise.distance)
+    expect(brake.distance).toBeLessThan(cruise.distance)
+
+    setPedal(boost, 0)
+    for (let i = 0; i < 60; i++) stepRacer(boost)
+    expect(boost.factor).toBe(1)
+  })
+
+  it('ignores the pedal while stalled, then recovers smoothly', () => {
+    const s = createRacerState(1)
+    setPedal(s, 1)
+    for (let i = 0; i < 60; i++) stepRacer(s)
+    s.enemies.push({ id: 999, lane: s.lane, y: PLAYER_Y - 10, color: 0, model: 0, passed: false })
+    stepRacer(s)
+    expect(s.crashes).toBe(1)
+    while (s.stun > 0) {
+      stepRacer(s)
+      expect(s.factor).toBe(1)
+      expect(s.speed).toBe(RACE_RULES.stunSpeed)
+    }
+    let previous = s.speed
+    for (let i = 0; i < 120; i++) {
+      stepRacer(s)
+      expect(s.speed).toBeGreaterThanOrEqual(previous)
+      expect(s.speed - previous).toBeLessThanOrEqual(RACE_RULES.recoverAccel * RACE_RULES.step + 1e-9)
+      previous = s.speed
+    }
+  })
+
+  it('finishes sooner when boosting the whole way', () => {
+    const finish = (pedal) => {
+      const s = createRacerState(9)
+      s.ghost = 1e9
+      setPedal(s, pedal)
+      while (!s.finished) stepRacer(s)
+      return s.finishTime
+    }
+    expect(finish(1)).toBeLessThan(finish(0))
+    expect(finish(-1)).toBeGreaterThan(finish(0))
+  })
+
   it('finishes at the finish line with a sub-tick time', () => {
     const s = createRacerState(5)
     s.ghost = 1e9
@@ -110,6 +171,25 @@ describe('RacerTimeline', () => {
     late.advanceTo(400)
     expect(statesMatch(late.state, onTime.state)).toBe(true)
     expect(late.state).toEqual(onTime.state)
+  })
+
+  it('a late pedal change gives the same result as one on time', () => {
+    const onTime = new RacerTimeline(42)
+    onTime.addPedal(10, 1, 1)
+    onTime.addInput(40, -1, 2)
+    onTime.addPedal(50, -1, 3)
+    onTime.advanceTo(100)
+
+    const late = new RacerTimeline(42)
+    late.advanceTo(15)
+    late.addPedal(10, 1, 1)
+    late.advanceTo(55)
+    late.addInput(40, -1, 2)
+    late.addPedal(50, -1, 3)
+    late.advanceTo(100)
+    expect(statesMatch(late.state, onTime.state)).toBe(true)
+    expect(late.state.distance).toBe(onTime.state.distance)
+    expect(late.state.pedal).toBe(-1)
   })
 
   it('never rewinds past the rewind window', () => {

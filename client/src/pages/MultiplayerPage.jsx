@@ -42,6 +42,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
       new MultiplayerEngine({
         serverNow: () => client.serverNow(),
         sendInput: (input) => client.send('player_input', input),
+        sendPedal: (pedal) => client.send('player_pedal', pedal),
       }),
   )
   const serverNow = useCallback(() => client.serverNow(), [client])
@@ -150,7 +151,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
   }
 
   return (
-    <main className="game-layout" data-touch={isTouch ? '' : undefined}>
+    <main className="game-layout" data-touch={isTouch ? '' : undefined} data-pedals="">
       <GameCanvas engine={engine}>
         {racing && (
           <>
@@ -176,7 +177,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
           ))}
         </ul>
       </GameCanvas>
-      {isTouch && <MobileControls input={engine.input} />}
+      {isTouch && <MobileControls input={engine.input} pedals />}
     </main>
   )
 }

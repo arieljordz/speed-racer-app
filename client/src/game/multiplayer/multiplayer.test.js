@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIFFICULTY, ENEMY, PLAYER, ROAD, SCORE, WORLD, laneCenterX } from '../config/gameConfig.js'
+import { DIFFICULTY, ENEMY, PLAYER, ROAD, SCORE, SPEED_CONTROL, WORLD, laneCenterX } from '../config/gameConfig.js'
 import { ENEMY_MODELS } from '../render/sprites.js'
 import { formatRaceTime, ordinal, ROOM_CODE_PATTERN } from '../../components/multiplayer/format.js'
 import { loadIdentity, MP_STORAGE_KEY, MP_TOKEN_KEY } from '../../services/multiplayerClient.js'
@@ -40,6 +40,12 @@ describe('race rules', () => {
       doubleFromDistance: DIFFICULTY.doubleFromDistance,
       maxDoubleChance: DIFFICULTY.maxDoubleChance,
       unitsPerMeter: SCORE.unitsPerMeter,
+      boostFactor: SPEED_CONTROL.boostFactor,
+      brakeFactor: SPEED_CONTROL.brakeFactor,
+      maxBoostSpeed: SPEED_CONTROL.maxBoostSpeed,
+      boostTime: SPEED_CONTROL.boostTime,
+      brakeTime: SPEED_CONTROL.brakeTime,
+      releaseTime: SPEED_CONTROL.releaseTime,
     })
     for (let lane = 0; lane < 3; lane++) expect(laneX(lane)).toBe(laneCenterX(lane))
   })
@@ -54,6 +60,7 @@ function makeEngine() {
   const engine = new MultiplayerEngine({
     serverNow: () => clock.now,
     sendInput: (input) => sent.push(input),
+    sendPedal: (pedal) => sent.push(pedal),
     onEvent: (type) => events.push(type),
     requestFrame: (cb) => frames.push(cb),
     cancelFrame: () => {},
@@ -78,6 +85,31 @@ describe('MultiplayerEngine', () => {
     expect(sent).toEqual([{ seq: 1, tick: 30, dir: -1 }])
     expect(engine.race.timeline.state.lane).toBe(0)
     expect(events).toContain('move')
+  })
+
+  it('sends pedal changes only when they change, and predicts the speed', () => {
+    const { engine, clock, sent, info, runFrame } = makeEngine()
+    engine.startRace(info, 'me')
+    clock.now += STEP_MS * 10
+    runFrame()
+    engine.input.press('gas', 'keyboard')
+    clock.now += STEP_MS * 70
+    runFrame()
+    expect(sent).toEqual([{ seq: 1, tick: 10, pedal: 1 }])
+    const s = engine.race.timeline.state
+    expect(s.factor).toBeCloseTo(SPEED_CONTROL.boostFactor, 5)
+    expect(s.speed).toBeGreaterThan(DIFFICULTY.startSpeed * 1.3)
+
+    engine.input.press('brake', 'keyboard')
+    clock.now += STEP_MS
+    runFrame()
+    engine.input.releaseAll()
+    clock.now += STEP_MS
+    runFrame()
+    expect(sent.slice(1)).toEqual([
+      { seq: 2, tick: 80, pedal: -1 },
+      { seq: 3, tick: 81, pedal: 0 },
+    ])
   })
 
   it('ignores input before the start', () => {

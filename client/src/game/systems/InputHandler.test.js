@@ -183,3 +183,78 @@ describe('InputHandler pause keys and menus', () => {
     expect(onPause).not.toHaveBeenCalled()
   })
 })
+
+describe('pedals', () => {
+  const handler = () => {
+    const input = new InputHandler()
+    input.setEnabled(true)
+    return input
+  }
+
+  it('reports gas and brake while held, brake winning', () => {
+    const input = handler()
+    expect(input.pedal).toBe(0)
+    input.press('gas', 'keyboard')
+    expect(input.pedal).toBe(1)
+    input.press('brake', 'pointer:1')
+    expect(input.pedal).toBe(-1)
+    input.release('brake', 'pointer:1')
+    expect(input.pedal).toBe(1)
+    input.release('gas', 'keyboard')
+    expect(input.pedal).toBe(0)
+  })
+
+  it('never queues lane moves or repeats', () => {
+    const input = handler()
+    input.press('gas', 'keyboard')
+    input.update(2)
+    const moves = []
+    input.consumeMoves((d) => moves.push(d))
+    expect(moves).toEqual([])
+  })
+
+  it('keeps steering and a pedal held at once (two thumbs)', () => {
+    const input = handler()
+    input.press('gas', 'pointer:1')
+    input.press('left', 'pointer:2')
+    expect(input.pedal).toBe(1)
+    expect(input.isHeld('left')).toBe(true)
+  })
+
+  it('releases pedals when disabled or on releaseAll', () => {
+    const input = handler()
+    input.press('gas', 'pointer:1')
+    input.releaseAll('pointer:1')
+    expect(input.pedal).toBe(0)
+    input.press('brake', 'keyboard')
+    input.setEnabled(false)
+    expect(input.pedal).toBe(0)
+    input.press('brake', 'keyboard')
+    expect(input.pedal).toBe(0)
+  })
+
+  it('maps Up/W and Down/S, and leaves them alone outside play', () => {
+    const target = new EventTarget()
+    const input = new InputHandler()
+    const detach = input.attachKeyboard(target)
+    const key = (type, code) => {
+      const event = new Event(type, { cancelable: true })
+      Object.assign(event, { code, repeat: false })
+      target.dispatchEvent(event)
+      return event
+    }
+    // Not playing: the key is not claimed, so menus can still scroll.
+    expect(key('keydown', 'ArrowDown').defaultPrevented).toBe(false)
+    input.setEnabled(true)
+    expect(key('keydown', 'KeyW').defaultPrevented).toBe(true)
+    expect(input.pedal).toBe(1)
+    key('keyup', 'KeyW')
+    key('keydown', 'ArrowDown')
+    expect(input.pedal).toBe(-1)
+    key('keyup', 'ArrowDown')
+    key('keydown', 'ArrowUp')
+    key('keydown', 'KeyS')
+    expect(input.pedal).toBe(-1)
+    detach()
+  })
+})

@@ -46,9 +46,11 @@ The game never needs the network. When the client is built with
   Signing in accepts the username or the email.
 - Each finished run is posted to the leaderboard while signed in. If the
   server can't be reached, the run waits on the device and is sent later.
-- The server rejects runs that break the game's rules: the score must
-  equal distance + 10 × cars passed, the run time must fit the distance,
-  and the number of cars passed must be possible for the distance.
+- The server rejects runs that break the game's rules: the distance
+  points (score − 10 × cars passed) must lie between ×0.5 and ×2 the
+  distance, the run time must lie between braking and accelerating the
+  whole way, and the number of cars passed must be possible for the
+  distance.
   This stops edited numbers, not a modified game client.
 - Guest scores stay on the device only.
 
@@ -70,7 +72,7 @@ A crash costs time instead of ending the race. Rivals appear as
 labelled ghost cars that never collide with you; ones far ahead or behind
 show as markers at the screen edge. Controls are the same as Classic.
 
-The server is authoritative: clients send only lane changes, and the
+The server is authoritative: clients send only lane and pedal changes, and the
 server runs every car's simulation, so positions, crashes, finish times
 and rankings are its own. Your own car is predicted locally with the same
 code, so steering is instant. Dropping out (tunnel, app switch, reload)
@@ -132,9 +134,16 @@ sign-up, score and read endpoints, and JWT bearer tokens.
 | ----------- | --------------------- | ------------------------- |
 | Change lane | Left/Right arrows, A/D | Left/Right buttons        |
 | Keep moving | Hold the key          | Hold the button           |
+| Accelerate  | Hold Up arrow or W    | Hold GAS                  |
+| Brake       | Hold Down arrow or S  | Hold BRAKE                |
 | Pause       | Space or Esc          | Pause button (top right)  |
 
 Online races cannot be paused; the ✕ button leaves the race.
+
+Accelerating raises the score per meter up to ×2 and braking lowers it to
+×0.5 (shown as Bonus in the HUD). Speed controls can be turned off in
+Settings for lane-only play; they are always on in online races, where
+going faster gets you to the finish sooner.
 
 ## Project layout
 

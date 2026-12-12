@@ -11,6 +11,7 @@ import {
   findMatchSchema,
   handshakeSchema,
   inputSchema,
+  pedalSchema,
   joinRoomSchema,
   kickSchema,
   selectCarSchema,
@@ -128,6 +129,8 @@ export class MultiplayerServer {
         matchTimer: null,
         actions: new TokenBucket({ capacity: 12, perSecond: 6 }),
         inputs: new TokenBucket({ capacity: 14, perSecond: 12 }),
+        // Pedal changes are sent only when they change, so a few a second is plenty.
+        pedals: new TokenBucket({ capacity: 10, perSecond: 8 }),
       }
       this.playersByToken.set(playerToken, player)
       this.players.set(player.id, player)
@@ -277,6 +280,16 @@ export class MultiplayerServer {
       const room = this.roomOf(player)
       if (!room?.race || room.status !== ROOM_STATUS.racing) return
       room.race.handleInput(player.id, parsed.data, this.now())
+    })
+
+    socket.on('player_pedal', (payload) => {
+      if (player.socket !== socket) return
+      if (!player.pedals.take()) return
+      const parsed = pedalSchema.safeParse(payload)
+      if (!parsed.success) return
+      const room = this.roomOf(player)
+      if (!room?.race || room.status !== ROOM_STATUS.racing) return
+      room.race.handlePedal(player.id, parsed.data, this.now())
     })
   }
 

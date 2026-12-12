@@ -9,6 +9,14 @@ const KEY_TO_DIRECTION = {
   KeyD: 'right',
 }
 
+// Accelerate and brake are held pedals, not lane moves.
+const KEY_TO_PEDAL = {
+  ArrowUp: 'gas',
+  KeyW: 'gas',
+  ArrowDown: 'brake',
+  KeyS: 'brake',
+}
+
 const PAUSE_KEYS = new Set(['Space', 'Escape'])
 
 function isEditableTarget(target) {
@@ -25,7 +33,9 @@ function isEditableTarget(target) {
  * rules. A direction stays held while any source holds it.
  *
  * Lane moves are queued and read by the engine each simulation step with
- * consumeMoves(). Hold-repeat timing is driven by update(dt), so it follows
+ * consumeMoves(). Accelerate and brake are pedals: press('gas' | 'brake')
+ * holds one down until released, read through `pedal` (-1 brake, 0, 1
+ * accelerate; brake wins if both are held). Pedals never repeat. Hold-repeat timing is driven by update(dt), so it follows
  * game time rather than the operating system's key-repeat rate.
  */
 export class InputHandler {
@@ -39,6 +49,7 @@ export class InputHandler {
       left: { sources: new Set(), timer: 0 },
       right: { sources: new Set(), timer: 0 },
     }
+    this.pedals = { gas: new Set(), brake: new Set() }
     // Reused between steps to avoid per-frame allocations.
     this.moveQueue = []
   }
@@ -53,6 +64,11 @@ export class InputHandler {
   }
 
   press(direction, source) {
+    const pedal = this.pedals[direction]
+    if (pedal) {
+      if (this.enabled) pedal.add(source)
+      return
+    }
     const state = this.held[direction]
     if (!state || !this.enabled) return
     const wasHeld = state.sources.size > 0
@@ -64,6 +80,11 @@ export class InputHandler {
   }
 
   release(direction, source) {
+    const pedal = this.pedals[direction]
+    if (pedal) {
+      pedal.delete(source)
+      return
+    }
     const state = this.held[direction]
     if (!state) return
     state.sources.delete(source)
@@ -75,6 +96,21 @@ export class InputHandler {
       if (source === undefined) state.sources.clear()
       else state.sources.delete(source)
     }
+    for (const sources of Object.values(this.pedals)) {
+      if (source === undefined) sources.clear()
+      else sources.delete(source)
+    }
+  }
+
+  /** -1 while braking, 1 while accelerating, otherwise 0. Brake wins. */
+  get pedal() {
+    if (this.pedals.brake.size > 0) return -1
+    if (this.pedals.gas.size > 0) return 1
+    return 0
+  }
+
+  isPedalHeld(name) {
+    return this.pedals[name].size > 0
   }
 
   isHeld(direction) {
@@ -110,6 +146,14 @@ export class InputHandler {
   attachKeyboard(target) {
     const onKeyDown = (event) => {
       if (isEditableTarget(event.target)) return
+      const pedal = KEY_TO_PEDAL[event.code]
+      if (pedal) {
+        // Only claimed while playing, so Up/Down still scroll menu panels.
+        if (!this.enabled) return
+        event.preventDefault()
+        this.press(pedal, 'keyboard')
+        return
+      }
       const direction = KEY_TO_DIRECTION[event.code]
       if (direction) {
         event.preventDefault()
@@ -128,6 +172,8 @@ export class InputHandler {
     }
 
     const onKeyUp = (event) => {
+      const pedal = KEY_TO_PEDAL[event.code]
+      if (pedal) this.release(pedal, 'keyboard')
       const direction = KEY_TO_DIRECTION[event.code]
       if (direction) this.release(direction, 'keyboard')
     }

@@ -40,12 +40,22 @@ test.describe('responsive layout', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Start' }).click()
     const game = await box(page.locator('canvas'))
-    for (const name of ['Move left', 'Move right']) {
+    const viewport = page.viewportSize()
+    const controls = []
+    for (const name of ['Move left', 'Move right', 'Brake', 'Accelerate']) {
       const control = await box(page.getByRole('button', { name }))
       expect(control.width).toBeGreaterThanOrEqual(48)
       expect(control.height).toBeGreaterThanOrEqual(48)
       expect(overlaps(control, game)).toBe(false)
+      expect(control.x + control.width).toBeLessThanOrEqual(viewport.width + 1)
+      expect(control.y + control.height).toBeLessThanOrEqual(viewport.height + 1)
+      for (const other of controls) expect(overlaps(control, other)).toBe(false)
+      controls.push(control)
     }
+    // Steering on the left, pedals on the right.
+    const [left, right, brake, gas] = controls
+    expect(right.x).toBeGreaterThan(left.x)
+    expect(Math.min(brake.x, gas.x)).toBeGreaterThan(right.x)
   })
 
   test('menu buttons meet the 48 px touch target and fit on screen', async ({ page, isMobile }) => {

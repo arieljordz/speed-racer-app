@@ -51,8 +51,11 @@ export class SpawnManager {
    * @param {number} screenSpeed enemy downward speed on screen
    * @param {{ gapTime: number, doubleChance: number }} difficulty
    * @param {(lane: number, y: number, color: string) => void} spawn
+   * @param {number} [gapSpeed] speed used to space rows (default: screenSpeed).
+   *   The engine passes the cruise speed, so rows keep their spacing on the
+   *   road whether the player accelerates or brakes.
    */
-  update(dt, screenSpeed, difficulty, spawn) {
+  update(dt, screenSpeed, difficulty, spawn, gapSpeed = screenSpeed) {
     this.travel += screenSpeed * dt
     if (this.travel < this.nextGap) return
 
@@ -66,7 +69,7 @@ export class SpawnManager {
     }
     for (let lane = 0; lane < ROAD.laneCount; lane++) this.prevBlocked[lane] = this.rowBlocked[lane]
 
-    this.nextGap = this.gapFor(difficulty, screenSpeed)
+    this.nextGap = this.gapFor(difficulty, gapSpeed)
   }
 
   gapFor(difficulty, screenSpeed) {

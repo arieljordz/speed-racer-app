@@ -2,13 +2,14 @@ import { COLORS, DIFFICULTY, EFFECTS, ENEMY, MOTION, WORLD } from '../config/gam
 import { EnemyCar } from '../entities/EnemyCar.js'
 import { PlayerCar } from '../entities/PlayerCar.js'
 import { Road } from '../entities/Road.js'
-import { drawCrash, drawExhaust, drawPopup, drawSpeedStreaks, shakeOffset } from '../render/effects.js'
+import { drawBrakeLights, drawCrash, drawExhaust, drawPopup, drawSpeedStreaks, shakeOffset } from '../render/effects.js'
 import { getRacer } from '../config/racers.js'
 import { ENEMY_MODELS, TREAD_FRAMES, TREAD_STEP, drawCar, drawRacer } from '../render/sprites.js'
 import { DifficultyManager } from '../systems/DifficultyManager.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { ScoreManager } from '../systems/ScoreManager.js'
 import { SpawnManager } from '../systems/SpawnManager.js'
+import { SpeedControl, multiplierFor } from '../systems/SpeedControl.js'
 import { boxesOverlap } from './Collision.js'
 import { GameLoop } from './GameLoop.js'
 
@@ -71,6 +72,13 @@ export class GameEngine {
     this.exhaustTimer = 0
     this.exhaustSide = 1
     this.difficulty = new DifficultyManager()
+    // Accelerate/brake around the difficulty's cruise speed. When the
+    // setting is off the pedals are ignored and the car always cruises.
+    this.speedControl = new SpeedControl()
+    this.speedControlsEnabled = true
+    this.speed = DIFFICULTY.startSpeed
+    this.multiplier = 1
+    this.braking = false
     this.score = new ScoreManager()
     this.spawner = new SpawnManager({ random })
     this.setRacer(racerId)
@@ -78,7 +86,7 @@ export class GameEngine {
     this.crash = null
     this.hudTimer = 0
     this.elapsed = 0
-    this.lastHud = { score: -1, speed: -1, distance: -1 }
+    this.lastHud = { score: -1, speed: -1, distance: -1, multiplier: -1 }
 
     this.input = new InputHandler({ onPause: () => this.togglePause() })
     this.loop = new GameLoop({
@@ -120,6 +128,12 @@ export class GameEngine {
     this.render(1)
   }
 
+  /** Turns the accelerate/brake pedals on or off (a player setting). */
+  setSpeedControls(enabled) {
+    this.speedControlsEnabled = enabled
+    if (!enabled) this.braking = false
+  }
+
   /** Turns screen shake off for players who prefer reduced motion. */
   setReducedMotion(reducedMotion) {
     this.reducedMotion = reducedMotion
@@ -140,6 +154,10 @@ export class GameEngine {
     for (const puff of this.exhaust) puff.active = false
     this.exhaustTimer = 0
     this.difficulty.update(0)
+    this.speedControl.reset()
+    this.speed = this.difficulty.speed
+    this.multiplier = 1
+    this.braking = false
     this.score.reset()
     this.spawner.reset()
     this.crash = null
@@ -206,7 +224,7 @@ export class GameEngine {
   }
 
   get enemyScreenSpeed() {
-    return this.difficulty.speed * ENEMY.relativeSpeed
+    return this.speed * ENEMY.relativeSpeed
   }
 
   update(dt) {
@@ -225,10 +243,20 @@ export class GameEngine {
     this.player.update(dt)
 
     this.difficulty.update(this.distanceMeters)
-    this.road.update(dt, this.difficulty.speed)
+    const cruise = this.difficulty.speed
+    const pedal = this.speedControlsEnabled ? this.input.pedal : 0
+    this.braking = pedal < 0
+    this.speedControl.update(dt, pedal)
+    this.speed = this.speedControl.speedFor(cruise)
+    this.multiplier = multiplierFor(cruise, this.speed)
+    const before = this.road.distance
+    this.road.update(dt, this.speed)
+    this.score.addDistance(this.road.distance - before, this.multiplier)
 
+    // Rows are spaced for the cruise speed, so accelerating leaves less
+    // time to react (the risk that earns the higher multiplier).
     const enemySpeed = this.enemyScreenSpeed
-    this.spawner.update(dt, enemySpeed, this.difficulty, this.spawnEnemy)
+    this.spawner.update(dt, enemySpeed, this.difficulty, this.spawnEnemy, cruise * ENEMY.relativeSpeed)
 
     const player = this.player
     const playerBounds = player.getBounds()
@@ -281,7 +309,7 @@ export class GameEngine {
    * never uses this.random, so gameplay stays the same with or without it.
    */
   updateExhaust(dt) {
-    const drift = this.difficulty.speed * 0.35
+    const drift = this.speed * 0.35
     for (const puff of this.exhaust) {
       if (!puff.active) continue
       puff.age += dt
@@ -290,7 +318,8 @@ export class GameEngine {
     }
     if (this.state !== GAME_STATE.running || this.reducedMotion) return
     this.exhaustTimer += dt
-    if (this.exhaustTimer < EFFECTS.exhaustInterval) return
+    // More puffs while accelerating, fewer while braking.
+    if (this.exhaustTimer < EFFECTS.exhaustInterval / this.speedControl.factor) return
     this.exhaustTimer = 0
     const puff = this.exhaust.find((p) => !p.active)
     if (!puff) return
@@ -302,10 +331,10 @@ export class GameEngine {
     puff.y = this.player.y + this.player.height
   }
 
-  /** 0 at start speed .. 1 at max speed. */
+  /** 0 at start speed .. 1 at max cruise speed or faster, from the actual speed. */
   get speedFraction() {
     const range = DIFFICULTY.maxSpeed - DIFFICULTY.startSpeed
-    return Math.min(1, Math.max(0, (this.difficulty.speed - DIFFICULTY.startSpeed) / range))
+    return Math.min(1, Math.max(0, (this.speed - DIFFICULTY.startSpeed) / range))
   }
 
   beginCrash(enemy) {
@@ -350,7 +379,7 @@ export class GameEngine {
   }
 
   get currentScore() {
-    return this.score.scoreFor(this.road.distance)
+    return this.score.total
   }
 
   /** Distance travelled in whole meters. */
@@ -360,19 +389,29 @@ export class GameEngine {
 
   /** Current speed in km/h, for display only. */
   get speedKmh() {
-    return Math.round((this.difficulty.speed / this.score.config.unitsPerMeter) * 3.6)
+    return Math.round((this.speed / this.score.config.unitsPerMeter) * 3.6)
   }
 
   emitHud(force) {
     const score = this.currentScore
     const speed = this.speedKmh
     const distance = this.distanceMeters
+    // Shown to one decimal, e.g. x1.6.
+    const multiplier = Math.round(this.multiplier * 10) / 10
     const last = this.lastHud
-    if (!force && score === last.score && speed === last.speed && distance === last.distance) return
+    if (
+      !force &&
+      score === last.score &&
+      speed === last.speed &&
+      distance === last.distance &&
+      multiplier === last.multiplier
+    )
+      return
     last.score = score
     last.speed = speed
     last.distance = distance
-    this.onHud({ score, speed, distance })
+    last.multiplier = multiplier
+    this.onHud({ score, speed, distance, multiplier })
   }
 
   render(alpha) {
@@ -436,6 +475,7 @@ export class GameEngine {
       ctx.translate(-px, -cy)
     }
     drawRacer(ctx, this.racer, px, player.y + bob, player.width, player.height, tread)
+    if (this.braking && !crashed) drawBrakeLights(ctx, px, player.y + bob, player.width, player.height)
     if (lean) ctx.restore()
 
     if (crash) {

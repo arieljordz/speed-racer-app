@@ -47,6 +47,7 @@ export class RaceSession {
           finishTime: null,
           ackSeq: -1,
           lastTick: -1,
+          lastPedalTick: -1,
         },
       ]),
     )
@@ -108,6 +109,30 @@ export class RaceSession {
     let at = tick > serverTick + FUTURE_TOLERANCE_TICKS ? serverTick : tick
     if (at <= racer.lastTick) at = racer.lastTick + 1
     racer.lastTick = racer.timeline.addInput(at, dir, seq)
+    racer.ackSeq = seq
+    return null
+  }
+
+  /**
+   * A pedal change ({ seq, tick, pedal }), applied at its tick like a lane
+   * change. Changes keep their order: none lands before an earlier one.
+   * Returns an error code or null.
+   */
+  handlePedal(id, { seq, tick, pedal }, now) {
+    const racer = this.racers.get(id)
+    if (!racer) return 'not_in_race'
+    if (this.ended) return 'race_over'
+    if (racer.status !== 'racing') return 'not_racing'
+    if (now < this.startAt) return 'not_started'
+    if (seq <= racer.ackSeq) return 'duplicate'
+
+    const serverTick = this.currentTick(now)
+    racer.timeline.advanceTo(serverTick)
+    if (racer.timeline.state.finished) return 'not_racing'
+
+    let at = tick > serverTick + FUTURE_TOLERANCE_TICKS ? serverTick : tick
+    if (at < racer.lastPedalTick) at = racer.lastPedalTick
+    racer.lastPedalTick = racer.timeline.addPedal(at, pedal, seq)
     racer.ackSeq = seq
     return null
   }

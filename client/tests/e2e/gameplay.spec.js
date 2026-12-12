@@ -91,6 +91,40 @@ test.describe('controls by device', () => {
     else await expect(left).toHaveCount(0)
   })
 
+  test('accelerates and brakes, showing the score bonus', async ({ page, isMobile }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Start' }).click()
+    const bonus = page.getByText(/^x\d\.\d$/)
+    await expect(bonus).toHaveText('x1.0')
+    if (isMobile) {
+      const gas = page.getByRole('button', { name: 'Accelerate' })
+      const box = await gas.boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await expect(bonus).toHaveText('x2.0')
+      await page.mouse.up()
+    } else {
+      await page.keyboard.down('ArrowUp')
+      await expect(bonus).toHaveText('x2.0')
+      await page.keyboard.up('ArrowUp')
+      await page.keyboard.down('KeyS')
+      await expect(bonus).toHaveText('x0.5')
+      await page.keyboard.up('KeyS')
+    }
+    await expect(bonus).toHaveText('x1.0')
+  })
+
+  test('hides the pedals when speed controls are off', async ({ page, isMobile }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('switch', { name: 'Speed controls' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByRole('button', { name: 'Accelerate' })).toHaveCount(0)
+    await expect(page.getByText(/^x\d\.\d$/)).toHaveCount(0)
+    if (isMobile) await expect(page.getByRole('button', { name: 'Move left' })).toBeVisible()
+  })
+
   test('does not scroll the page', async ({ page }) => {
     await page.goto('/')
     const scrollable = await page.evaluate(

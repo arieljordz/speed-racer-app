@@ -52,6 +52,22 @@ describe('RaceSession', () => {
     expect(race.racers.get('a').lastTick).toBe(100)
   })
 
+  it('applies pedal changes in order and only to the sender’s car', () => {
+    const race = makeRace()
+    expect(race.handlePedal('a', { seq: 1, tick: 0, pedal: 1 }, 900)).toBe('not_started')
+    expect(race.handlePedal('a', { seq: 1, tick: 2, pedal: 1 }, 1100)).toBeNull()
+    expect(race.handlePedal('a', { seq: 1, tick: 3, pedal: 0 }, 1100)).toBe('duplicate')
+    // Lane changes and pedals share the sequence.
+    expect(race.handleInput('a', { seq: 2, tick: 3, dir: 1 }, 1100)).toBeNull()
+    // A pedal change stamped before the last one lands at the same tick, after it.
+    expect(race.handlePedal('a', { seq: 3, tick: 1, pedal: -1 }, 1100)).toBeNull()
+    expect(race.racers.get('a').lastPedalTick).toBe(2)
+    race.update(1000 + STEP_MS * 60)
+    expect(race.racers.get('a').timeline.state.pedal).toBe(-1)
+    expect(race.racers.get('b').timeline.state.pedal).toBe(0)
+    expect(race.racers.get('a').timeline.state.distance).toBeLessThan(race.racers.get('b').timeline.state.distance)
+  })
+
   it('moves only the sender’s car', () => {
     const race = makeRace()
     race.handleInput('a', { seq: 1, tick: 1, dir: -1 }, 1100)

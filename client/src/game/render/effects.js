@@ -12,6 +12,24 @@ function starPath(ctx, cx, cy, outer, inner, points, rotation) {
 }
 
 /**
+ * Brake lights: two glowing red lamps at the back of a car, drawn over the
+ * car sprite while braking. x is the car's centre, y its top edge.
+ */
+export function drawBrakeLights(ctx, x, y, width, height) {
+  const lampY = y + height - 3
+  ctx.save()
+  ctx.fillStyle = 'rgba(255, 60, 40, 0.35)'
+  ctx.beginPath()
+  ctx.ellipse(x - width / 2 + 4, lampY + 1, 4, 3, 0, 0, Math.PI * 2)
+  ctx.ellipse(x + width / 2 - 4, lampY + 1, 4, 3, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = COLORS.brakeLight
+  ctx.fillRect(x - width / 2 + 2.5, lampY, 3, 2)
+  ctx.fillRect(x + width / 2 - 5.5, lampY, 3, 2)
+  ctx.restore()
+}
+
+/**
  * Cartoon "poof" marking a collision. `progress` runs 0..1 over the crash
  * animation: a spiky star bursts out, puffy smoke rises and a few loose
  * bolts bounce away.

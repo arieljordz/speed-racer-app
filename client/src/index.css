@@ -56,6 +56,28 @@ body {
   }
 }
 
+/*
+ * With speed controls: steering for the left thumb, pedals for the right.
+ * Portrait: one row [◀][▶][BRAKE][GAS]. Landscape: ◀ ▶ side by side on the
+ * left, GAS above BRAKE on the right.
+ */
+.game-layout[data-touch][data-pedals] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-areas:
+    'game game game game'
+    'left right brake gas';
+}
+
+@media (orientation: landscape) {
+  .game-layout[data-touch][data-pedals] {
+    grid-template-columns: minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) auto minmax(5.5rem, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'left right game gas'
+      'left right game brake';
+  }
+}
+
 .game-stage {
   grid-area: game;
   display: flex;

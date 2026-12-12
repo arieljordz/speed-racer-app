@@ -7,12 +7,14 @@
 // the two copies differ, and client tests check RACE_RULES against
 // gameConfig.js. Edit one, then copy it over the other.
 //
-// It is fully deterministic: the same seed and the same lane inputs at the
-// same ticks give the same race on any machine. So: no Math.random, no
+// It is fully deterministic: the same seed and the same inputs (lane
+// changes and pedal changes) at the same ticks give the same race on any
+// machine. So: no Math.random, no
 // clocks, no trigonometry; traffic comes from a seeded PRNG.
 //
 // It plays like Classic mode (three lanes, a ~100 ms lane slide, the same
-// difficulty ramp and fair traffic rules) with two differences for racing:
+// difficulty ramp, accelerate/brake and fair traffic rules) with two
+// differences for racing:
 // - The race ends at a finish line (raceDistance meters).
 // - A crash does not end the race: the car stalls briefly, then recovers,
 //   with a short period where it cannot crash again.
@@ -62,7 +64,15 @@ export const RACE_RULES = Object.freeze({
   raceDistance: 1500, // meters to the finish line (about 70 s clean)
   stunTime: 0.6, // seconds stalled after a crash
   stunSpeed: 40, // road speed while stalled
-  recoverAccel: 110, // units/s^2 back up to course speed
+  recoverAccel: 110, // units/s^2 back up to speed after a stall
+  // Accelerate and brake: matches SPEED_CONTROL in gameConfig.js. Pedals do
+  // nothing while stalled.
+  boostFactor: 1.4,
+  brakeFactor: 0.5,
+  maxBoostSpeed: 400,
+  boostTime: 1,
+  brakeTime: 0.5,
+  releaseTime: 0.8,
   ghostTime: 2, // seconds after a crash in which the car cannot crash again
   // How far back the server will replay a late input (ticks). Larger is
   // kinder to slow connections; smaller leaves less room to react late.
@@ -111,6 +121,9 @@ export function createRacerState(seed) {
     sliding: false,
     distance: 0, // world units
     speed: R.startSpeed,
+    pedal: 0, // -1 brake, 0 none, 1 accelerate (from inputs)
+    factor: 1, // speed relative to course speed, moved by the pedal
+    recovering: false, // speeding back up after a stall
     stun: 0,
     ghost: 0,
     crashes: 0,
@@ -156,6 +169,28 @@ export function moveRacer(s, dir) {
   s.slideTime = 0
   s.sliding = true
   return true
+}
+
+/** Sets the pedal (-1 brake, 0 none, 1 accelerate). Returns true if it changed. */
+export function setPedal(s, pedal) {
+  if (s.finished || (pedal !== -1 && pedal !== 0 && pedal !== 1) || pedal === s.pedal) return false
+  s.pedal = pedal
+  return true
+}
+
+/** Moves the speed factor toward the pedal's target, as SpeedControl does in Classic. */
+function updateFactor(s, dt) {
+  const f = s.factor
+  if (s.pedal > 0) s.factor = Math.min(R.boostFactor, f + ((R.boostFactor - 1) / R.boostTime) * dt)
+  else if (s.pedal < 0) s.factor = Math.max(R.brakeFactor, f - ((1 - R.brakeFactor) / R.brakeTime) * dt)
+  else if (f > 1) s.factor = Math.max(1, f - ((R.boostFactor - 1) / R.releaseTime) * dt)
+  else if (f < 1) s.factor = Math.min(1, f + ((1 - R.brakeFactor) / R.releaseTime) * dt)
+}
+
+/** Road speed for a course speed and factor; a boost never passes maxBoostSpeed. */
+function pedalSpeed(courseSpeed, factor) {
+  if (factor <= 1) return courseSpeed * factor
+  return Math.min(courseSpeed * factor, Math.max(courseSpeed, R.maxBoostSpeed))
 }
 
 const ALL_LANES = [0, 1, 2]
@@ -220,10 +255,17 @@ export function stepRacer(s) {
   if (s.stun > 0) {
     s.stun = Math.max(0, s.stun - dt)
     s.speed = R.stunSpeed
-  } else if (s.speed < c.speed) {
-    s.speed = Math.min(c.speed, s.speed + R.recoverAccel * dt)
+    s.factor = 1
+    s.recovering = true
   } else {
-    s.speed = c.speed
+    updateFactor(s, dt)
+    const target = pedalSpeed(c.speed, s.factor)
+    if (s.recovering && s.speed < target) {
+      s.speed = Math.min(target, s.speed + R.recoverAccel * dt)
+    } else {
+      s.recovering = false
+      s.speed = target
+    }
   }
   if (s.ghost > 0) s.ghost = Math.max(0, s.ghost - dt)
 
@@ -278,7 +320,8 @@ export class RacerTimeline {
     this.state = createRacerState(seed)
     // First tick this timeline has history for (it may start mid-race).
     this.baseTick = 0
-    // Lane inputs { tick, dir, seq }, sorted by tick.
+    // Inputs sorted by tick: lane changes { tick, dir, seq } and pedal
+    // changes { tick, pedal, seq }. Same-tick inputs keep arrival order.
     this.inputs = []
     // tick -> state at the start of that tick (before its inputs).
     this.history = new Map()
@@ -294,10 +337,20 @@ export class RacerTimeline {
    * are moved up to the oldest allowed tick. Returns the tick used.
    */
   addInput(tick, dir, seq = 0) {
+    return this.insert(tick, { dir, seq })
+  }
+
+  /** Adds a pedal change (-1, 0, 1) made at `tick`, like addInput. */
+  addPedal(tick, pedal, seq = 0) {
+    return this.insert(tick, { pedal, seq })
+  }
+
+  insert(tick, input) {
     const at = Math.max(tick, this.earliestTick)
+    input.tick = at
     let i = this.inputs.length
     while (i > 0 && this.inputs[i - 1].tick > at) i--
-    this.inputs.splice(i, 0, { tick: at, dir, seq })
+    this.inputs.splice(i, 0, input)
     if (at < this.state.tick) {
       const target = this.state.tick
       this.state = cloneRacerState(this.history.get(at))
@@ -313,8 +366,11 @@ export class RacerTimeline {
       const s = this.state
       this.history.set(s.tick, cloneRacerState(s))
       for (let i = 0; i < inputs.length; i++) {
-        if (inputs[i].tick === s.tick) moveRacer(s, inputs[i].dir)
-        else if (inputs[i].tick > s.tick) break
+        const input = inputs[i]
+        if (input.tick > s.tick) break
+        if (input.tick !== s.tick) continue
+        if (input.pedal !== undefined) setPedal(s, input.pedal)
+        else moveRacer(s, input.dir)
       }
       stepRacer(s)
     }
@@ -351,6 +407,7 @@ export function statesMatch(a, b) {
   return (
     a.tick === b.tick &&
     a.lane === b.lane &&
+    a.pedal === b.pedal &&
     a.crashes === b.crashes &&
     a.finished === b.finished &&
     a.enemies.length === b.enemies.length &&

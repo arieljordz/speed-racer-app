@@ -1,7 +1,7 @@
 import { COLORS, EFFECTS, ENEMY, MOTION, WORLD } from '../config/gameConfig.js'
 import { getRacer } from '../config/racers.js'
 import { Road } from '../entities/Road.js'
-import { drawCrash } from '../render/effects.js'
+import { drawBrakeLights, drawCrash } from '../render/effects.js'
 import { ENEMY_MODELS, TREAD_FRAMES, TREAD_STEP, drawCar, drawRacer } from '../render/sprites.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { FINISH_UNITS, PLAYER_Y, RACE_RULES, RacerTimeline, laneX, statesMatch } from './raceSim.js'
@@ -40,6 +40,7 @@ export class MultiplayerEngine {
   constructor({
     serverNow,
     sendInput,
+    sendPedal = () => {},
     onHud = () => {},
     onEvent = () => {},
     requestFrame = (cb) => requestAnimationFrame(cb),
@@ -47,6 +48,7 @@ export class MultiplayerEngine {
   }) {
     this.serverNow = serverNow
     this.sendInput = sendInput
+    this.sendPedal = sendPedal
     this.onHud = onHud
     this.onEvent = onEvent
     this.requestFrame = requestFrame
@@ -172,6 +174,14 @@ export class MultiplayerEngine {
         this.sendInput({ seq: race.seq, tick, dir })
         this.onEvent(MP_EVENT.move)
       })
+      // Pedals are sent only when they change. Comparing with the predicted
+      // state (not the last thing sent) also re-sends after a re-sync.
+      const pedal = this.input.pedal
+      if (pedal !== timeline.state.pedal && !timeline.state.finished) {
+        race.seq++
+        timeline.addPedal(tick, pedal, race.seq)
+        this.sendPedal({ seq: race.seq, tick, pedal })
+      }
       timeline.advanceTo(tick + 1)
     }
     this.checkEvents()
@@ -312,6 +322,9 @@ export class MultiplayerEngine {
     }
     const self = race.entrants.get(race.selfId)
     drawRacer(ctx, self?.racer ?? getRacer(), s.x, PLAYER_Y, RACE_RULES.playerWidth, RACE_RULES.playerHeight, tread)
+    if (s.pedal < 0 && s.stun === 0 && !s.finished) {
+      drawBrakeLights(ctx, s.x, PLAYER_Y, RACE_RULES.playerWidth, RACE_RULES.playerHeight)
+    }
     ctx.restore()
 
     if (race.crash) {

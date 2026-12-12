@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sound: true,
   music: true,
   vibration: true,
+  // Accelerate and brake (Up/Down, W/S, or the on-screen pedals).
+  speedControls: true,
 })
 
 /** Returns window.localStorage, or null if it is unavailable or blocked. */

@@ -247,7 +247,7 @@ describe('score submission', () => {
     const { token } = await register(app)
     const genuine = plausibleRun(1000, 4)
     for (const tampered of [
-      { ...genuine, score: genuine.score + 500 }, // score does not add up
+      { ...genuine, score: genuine.score + 1500 }, // more than x2 per meter
       { ...genuine, carsPassed: 900, score: 1000 + 9000 }, // far too many cars
       { ...genuine, duration: genuine.duration / 3 }, // impossibly fast
       { ...genuine, duration: genuine.duration * 3 }, // impossibly slow

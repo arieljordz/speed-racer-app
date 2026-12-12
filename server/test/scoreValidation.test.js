@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { RULES } from '../src/config/gameRules.js'
-import { checkRunPlausibility, expectedDuration, maxCarsPassed } from '../src/services/scoreValidation.js'
+import {
+  checkRunPlausibility,
+  durationRange,
+  expectedDuration,
+  maxCarsPassed,
+  pointsRange,
+} from '../src/services/scoreValidation.js'
 
 /**
  * Simulates the client's fixed-timestep loop (1/60 s): speed is set from
@@ -35,6 +41,16 @@ describe('expectedDuration', () => {
     for (const meters of [50, 500, 2000, 4000, 6000, 12_000]) {
       const simulated = simulateDuration(meters)
       expect(Math.abs(expectedDuration(meters) - simulated)).toBeLessThan(simulated * 0.01 + 0.05)
+    }
+  })
+})
+
+describe('durationRange', () => {
+  it('brackets the cruise time', () => {
+    for (const meters of [100, 2000, 9000]) {
+      const { min, max } = durationRange(meters)
+      expect(min).toBeLessThan(expectedDuration(meters))
+      expect(max).toBeCloseTo(expectedDuration(meters) * 2, 1)
     }
   })
 })
@@ -80,9 +96,25 @@ describe('checkRunPlausibility', () => {
     expect(checkRunPlausibility(run(500, carsPassed))).toMatch(/cars/)
   })
 
-  it('rejects runs that are too fast or too slow for the distance', () => {
-    expect(checkRunPlausibility(run(3000, 5, expectedDuration(3000) / 2))).toMatch(/duration/)
-    expect(checkRunPlausibility(run(3000, 5, expectedDuration(3000) * 2))).toMatch(/duration/)
+  it('rejects runs faster than full boost or slower than full brake', () => {
+    const { min, max } = durationRange(3000)
+    expect(checkRunPlausibility(run(3000, 5, min * 0.8))).toMatch(/duration/)
+    expect(checkRunPlausibility(run(3000, 5, max * 1.2))).toMatch(/duration/)
+  })
+
+  it('accepts accelerated and braked runs', () => {
+    const { min, max } = durationRange(3000)
+    const points = pointsRange(3000)
+    const boosted = { ...run(3000, 5, min), score: points.max + 5 * RULES.passBonus }
+    const braked = { ...run(3000, 5, max), score: points.min + 5 * RULES.passBonus }
+    expect(checkRunPlausibility(boosted)).toBeNull()
+    expect(checkRunPlausibility(braked)).toBeNull()
+  })
+
+  it('rejects points beyond the multiplier range', () => {
+    const points = pointsRange(1000)
+    expect(checkRunPlausibility({ ...run(1000, 0), score: points.max + 1 })).toMatch(/score/)
+    expect(checkRunPlausibility({ ...run(1000, 0), score: points.min - 1 })).toMatch(/score/)
   })
 
   it('rejects absurd distances', () => {

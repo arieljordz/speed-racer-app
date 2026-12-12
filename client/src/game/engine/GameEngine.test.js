@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, SCORE, WORLD } from '../config/gameConfig.js'
+import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, SCORE, SPEED_CONTROL, WORLD } from '../config/gameConfig.js'
 import { ENEMY_MODELS } from '../render/sprites.js'
 import { GAME_EVENT, GAME_STATE, GameEngine } from './GameEngine.js'
 
@@ -356,7 +356,63 @@ describe('visual motion', () => {
     const engine = new GameEngine({ loopOptions })
     engine.start()
     expect(engine.speedFraction).toBe(0)
-    engine.difficulty.speed = DIFFICULTY.maxSpeed * 2
+    engine.speed = DIFFICULTY.maxSpeed * 2
     expect(engine.speedFraction).toBe(1)
+  })
+})
+
+describe('accelerate and brake', () => {
+  const loopOptions = { requestFrame: () => 1, cancelFrame: () => {} }
+  const run = (pedal, seconds, { enabled = true } = {}) => {
+    const engine = new GameEngine({ random: () => 0.99, loopOptions })
+    engine.setSpeedControls(enabled)
+    engine.start()
+    if (pedal) engine.input.press(pedal, 'keyboard')
+    for (let i = 0; i < seconds * 60 && engine.state === GAME_STATE.running; i++) engine.update(1 / 60)
+    return engine
+  }
+
+  it('cruises at the difficulty speed with no pedal, scoring 1 point per meter', () => {
+    const engine = run(null, 5)
+    expect(engine.speed).toBe(engine.difficulty.speed)
+    expect(engine.multiplier).toBe(1)
+    expect(engine.currentScore).toBe(engine.distanceMeters + engine.score.carsPassed * SCORE.passBonus)
+  })
+
+  it('accelerates to full boost in about a second and scores double', () => {
+    const engine = run('gas', 1.1)
+    expect(engine.speed).toBeCloseTo(engine.difficulty.speed * SPEED_CONTROL.boostFactor, 5)
+    expect(engine.multiplier).toBeCloseTo(SPEED_CONTROL.maxMultiplier, 5)
+    expect(engine.currentScore).toBeGreaterThan(engine.distanceMeters)
+  })
+
+  it('brakes to half speed and scores less', () => {
+    const engine = run('brake', 0.6)
+    expect(engine.speed).toBeCloseTo(engine.difficulty.speed * SPEED_CONTROL.brakeFactor, 5)
+    expect(engine.multiplier).toBeCloseTo(SPEED_CONTROL.minMultiplier, 5)
+    expect(engine.braking).toBe(true)
+    expect(engine.currentScore).toBeLessThan(engine.distanceMeters)
+  })
+
+  it('eases back to cruise after letting go', () => {
+    const engine = run('gas', 1.1)
+    engine.input.release('gas', 'keyboard')
+    for (let i = 0; i < 60; i++) engine.update(1 / 60)
+    expect(engine.speedControl.factor).toBe(1)
+  })
+
+  it('ignores the pedals when speed controls are off', () => {
+    const engine = run('gas', 2, { enabled: false })
+    expect(engine.speed).toBe(engine.difficulty.speed)
+    expect(engine.multiplier).toBe(1)
+  })
+
+  it('reports the multiplier to the HUD', () => {
+    const onHud = vi.fn()
+    const engine = new GameEngine({ onHud, random: () => 0.99, loopOptions })
+    engine.start()
+    engine.input.press('gas', 'keyboard')
+    for (let i = 0; i < 90; i++) engine.update(1 / 60)
+    expect(onHud.mock.lastCall[0].multiplier).toBe(2)
   })
 })

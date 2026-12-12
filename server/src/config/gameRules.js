@@ -21,6 +21,14 @@ export const RULES = {
   relativeSpeed: 0.6,
   minRowGap: 92, // world units, top to top
   firstRowGap: 120, // world units
+  // Accelerate and brake (SPEED_CONTROL in gameConfig.js): speed is cruise
+  // x factor between brakeFactor and boostFactor (boost capped at
+  // maxBoostSpeed); points per meter between minMultiplier and maxMultiplier.
+  boostFactor: 1.4,
+  brakeFactor: 0.5,
+  maxBoostSpeed: 400,
+  maxMultiplier: 2,
+  minMultiplier: 0.5,
 }
 
 // Generous sanity limits; anything above is rejected outright.

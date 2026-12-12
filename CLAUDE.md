@@ -135,6 +135,14 @@ Controls:
 
 - Desktop: Left/Right arrow keys and A/D keys.
 - Mobile/tablet: visible on-screen Left and Right controls.
+- Speed controls (Settings toggle, on by default; always on in
+  multiplayer): hold Up/W to accelerate and Down/S to brake around the
+  automatic cruise speed, or the on-screen GAS and BRAKE buttons. The
+  speed eases back to cruise on release; brake wins if both are held;
+  pedals never repeat. Portrait touch layout is one row
+  `[◀][▶][BRAKE][GAS]`; landscape puts ◀ ▶ on the left and GAS over
+  BRAKE on the right. Traffic spacing follows the cruise speed, so
+  accelerating is riskier, which is what the higher multiplier pays for.
 - Optional swipe controls may be added after button controls work
   reliably. A swipe moves one lane.
 - Keyboard and touch input must use the same input abstraction and
@@ -147,10 +155,13 @@ Controls:
 - Cap the maximum speed and spawn rate so the game stays humanly
   playable.
 - Avoid sudden, unfair difficulty jumps.
-- Scoring formula: **score = distance traveled in meters (rounded down)
-  + 10 points for each enemy car passed**. Define the meters-per-
-  logical-unit conversion in `gameConfig.js`. If the formula changes,
-  update this section.
+- Scoring formula: **score = floor(Σ meters traveled × speed
+  multiplier) + 10 points for each enemy car passed**. The multiplier is
+  1 at cruise speed (so a run without the pedals scores one point per
+  meter), rises linearly to ×2 at full acceleration and falls to ×0.5 at
+  full brake (`SPEED_CONTROL` in `gameConfig.js`, which also defines
+  the meters-per-logical-unit conversion). If the formula changes, update
+  this section and `server/src/services/scoreValidation.js`.
 - Store the guest player's best score locally.
 - Do not trust client-submitted scores as authoritative leaderboard
   results.
@@ -397,7 +408,9 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   trigonometry; traffic comes from a seeded PRNG. Its `RACE_RULES` mirror
   `gameConfig.js` (checked by `client/src/game/multiplayer/multiplayer.test.js`).
 - **Server authority.** Clients send only lane changes
-  (`{ seq, tick, dir }`). `RaceSession` runs every racer, applies late
+  (`player_input`: `{ seq, tick, dir }`) and pedal changes
+  (`player_pedal`: `{ seq, tick, pedal }`, sent only on change; pedals do
+  nothing while stalled). `RaceSession` runs every racer, applies late
   inputs by rewinding up to `maxRewindTicks`, and alone decides crashes,
   finishes and rankings. Never accept positions, times or results from a
   client. The client predicts its own car with the same code and

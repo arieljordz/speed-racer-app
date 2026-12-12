@@ -43,3 +43,11 @@ export const inputSchema = z
     dir: z.union([z.literal(-1), z.literal(1)]),
   })
   .strict()
+
+export const pedalSchema = z
+  .object({
+    seq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    tick: z.number().int().min(0).max(1_000_000),
+    pedal: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+  })
+  .strict()

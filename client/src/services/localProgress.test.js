@@ -125,10 +125,13 @@ describe('saveSettings', () => {
   it('saves settings without touching scores', () => {
     const storage = memoryStorage()
     recordRun(run(42), storage)
+    // Settings saved before Speed controls existed get its default (on).
     saveSettings({ sound: false, music: false, vibration: true }, storage)
     const progress = loadProgress(storage)
-    expect(progress.settings).toEqual({ sound: false, music: false, vibration: true })
+    expect(progress.settings).toEqual({ sound: false, music: false, vibration: true, speedControls: true })
     expect(progress.bestScore).toBe(42)
+    saveSettings({ ...progress.settings, speedControls: false }, storage)
+    expect(loadProgress(storage).settings.speedControls).toBe(false)
   })
 
   it('cleans invalid values', () => {
