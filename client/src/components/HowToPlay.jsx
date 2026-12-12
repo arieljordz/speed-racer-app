@@ -1,4 +1,5 @@
 import { SCORE, SPEED_CONTROL } from '../game/config/gameConfig.js'
+import { PauseIcon } from './icons.jsx'
 import { MenuPanel } from './MenuPanel.jsx'
 
 export function HowToPlay({ isTouch, speedControls = true, onBack }) {
@@ -7,8 +8,8 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
       <div className="flex flex-col gap-3">
         <p>Weave through traffic for as long as you can. One crash ends the run, and the road keeps getting faster.</p>
 
-        <div>
-          <h3 className="mb-1 font-bold text-yellow-300 uppercase">Controls</h3>
+        <div className="panel-card">
+          <h3 className="mb-1.5 font-display text-sm tracking-wide text-primary uppercase">Controls</h3>
           <ul className="flex flex-col gap-1">
             {isTouch ? (
               <>
@@ -22,7 +23,11 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
                   </li>
                 )}
                 <li>
-                  <Key>II</Key> pauses the game
+                  <Key>
+                    <PauseIcon className="inline size-3.5 align-[-2px]" />
+                    <span className="sr-only">Pause</span>
+                  </Key>{' '}
+                  pauses the game
                 </li>
               </>
             ) : (
@@ -44,8 +49,8 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
           </ul>
         </div>
 
-        <div>
-          <h3 className="mb-1 font-bold text-yellow-300 uppercase">Scoring</h3>
+        <div className="panel-card">
+          <h3 className="mb-1.5 font-display text-sm tracking-wide text-primary uppercase">Scoring</h3>
           <ul className="flex flex-col gap-1">
             <li>1 point for every meter</li>
             {speedControls && (
@@ -58,7 +63,7 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
           </ul>
         </div>
 
-        <p className="text-white/70">Tip: there is always at least one open lane. Look ahead, not at your car.</p>
+        <p className="text-muted">Tip: there is always at least one open lane. Look ahead, not at your car.</p>
       </div>
     </MenuPanel>
   )
@@ -66,7 +71,7 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
 
 function Key({ children }) {
   return (
-    <kbd className="inline-block min-w-6 rounded border border-white/40 bg-white/10 px-1 text-center font-mono">
+    <kbd className="inline-block min-w-7 rounded-md border-2 border-b-4 border-ink bg-panel-raised px-1.5 text-center font-sans text-sm font-bold">
       {children}
     </kbd>
   )

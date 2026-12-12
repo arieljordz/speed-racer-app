@@ -25,24 +25,24 @@ function SignedIn({ account }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <p>
-        <span className="text-white/70">Signed in as </span>
-        <span className="font-bold text-yellow-300">{account.user.username}</span>
+        <span className="text-muted">Signed in as </span>
+        <span className="font-bold text-primary">{account.user.username}</span>
       </p>
       {player ? (
-        <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-left uppercase tabular-nums">
-          <dt className="text-white/70">Best</dt>
-          <dd className="text-right font-bold text-yellow-300">{player.bestScore}</dd>
-          <dt className="text-white/70">Global rank</dt>
+        <dl className="panel-card grid grid-cols-[auto_auto] gap-x-6 gap-y-1.5 text-left tabular-nums">
+          <dt className="text-sm font-bold text-muted uppercase">Best</dt>
+          <dd className="text-right font-display text-primary">{player.bestScore}</dd>
+          <dt className="text-sm font-bold text-muted uppercase">Global rank</dt>
           <dd className="text-right">{account.profile.rank ? `#${account.profile.rank}` : '—'}</dd>
-          <dt className="text-white/70">Games</dt>
+          <dt className="text-sm font-bold text-muted uppercase">Games</dt>
           <dd className="text-right">{player.totalGames}</dd>
-          <dt className="text-white/70">Distance</dt>
+          <dt className="text-sm font-bold text-muted uppercase">Distance</dt>
           <dd className="text-right">{player.totalDistance} m</dd>
         </dl>
       ) : (
-        <p className="text-white/60">Stats will show when you are online.</p>
+        <p className="text-muted">Stats will show when you are online.</p>
       )}
-      <p className="text-white/60">Your runs are posted to the global leaderboard.</p>
+      <p className="text-muted">Your runs are posted to the global leaderboard.</p>
       <button type="button" onClick={account.signOut} className="menu-button-secondary">
         Sign out
       </button>
@@ -81,11 +81,11 @@ function SignedOut({ account }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-center text-white/70">
+      <p className="text-center text-muted">
         Optional. Sign in to post your scores to the global leaderboard. You can always play as a guest.
       </p>
 
-      <div role="group" aria-label="Account action" className="grid grid-cols-2 gap-1">
+      <div role="group" aria-label="Account action" className="grid grid-cols-2 gap-2">
         <TabButton active={!isRegister} onClick={() => switchMode(MODE.signIn)}>
           Sign in
         </TabButton>
@@ -141,7 +141,7 @@ function SignedOut({ account }) {
         )}
 
         {error && (
-          <p role="alert" className="rounded border border-red-400 bg-red-950/70 px-2 py-1 text-red-200">
+          <p role="alert" className="rounded-xl border-2 border-stop bg-stop/15 px-3 py-2 text-white">
             {error}
           </p>
         )}
@@ -160,9 +160,7 @@ function TabButton({ active, onClick, children }) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-11 rounded border-2 px-2 font-bold tracking-widest uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
-        active ? 'border-yellow-300 bg-yellow-300 text-black' : 'border-white/30 bg-black/40 text-white hover:border-white'
-      }`}
+      className="segment-button"
     >
       {children}
     </button>
@@ -173,7 +171,7 @@ function Field({ label, name, hint, ...inputProps }) {
   const id = `account-${name}`
   return (
     <div className="flex flex-col gap-0.5">
-      <label htmlFor={id} className="text-white/80 uppercase">
+      <label htmlFor={id} className="text-sm font-bold text-white/85">
         {label}
       </label>
       <input
@@ -181,11 +179,11 @@ function Field({ label, name, hint, ...inputProps }) {
         name={name}
         required
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="min-h-11 rounded border-2 border-white/30 bg-black/60 px-2 text-base text-white focus:border-yellow-300 focus:outline-none"
+        className="mp-input text-base"
         {...inputProps}
       />
       {hint && (
-        <span id={`${id}-hint`} className="text-white/55">
+        <span id={`${id}-hint`} className="text-muted">
           {hint}
         </span>
       )}

@@ -35,7 +35,7 @@ export function UpdatePrompt({ visible }) {
   return (
     <div
       role="status"
-      className="relative z-10 m-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border-2 border-yellow-300 bg-black/90 px-3 py-2 font-mono text-[clamp(10px,5cqw,13px)] text-white"
+      className="relative z-10 m-2 flex shrink-0 flex-wrap items-center justify-between gap-2 panel-card border-primary px-3 py-2 text-[clamp(12px,5cqw,14px)] font-medium text-white"
     >
       <span>{needRefresh ? 'A new version is ready.' : 'Ready to play offline.'}</span>
       <span className="flex gap-2">
@@ -43,7 +43,7 @@ export function UpdatePrompt({ visible }) {
           <button
             type="button"
             onClick={() => updateServiceWorker(true)}
-            className="min-h-9 rounded bg-yellow-300 px-3 font-bold text-black uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="small-button bg-primary text-ink hover:bg-primary-light"
           >
             Update
           </button>
@@ -54,7 +54,7 @@ export function UpdatePrompt({ visible }) {
             setOfflineReady(false)
             setNeedRefresh(false)
           }}
-          className="min-h-9 rounded border border-white/40 px-3 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          className="small-button"
         >
           {needRefresh ? 'Later' : 'OK'}
         </button>

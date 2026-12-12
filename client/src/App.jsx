@@ -56,7 +56,7 @@ export default function App() {
   return (
     <div className="app-shell">
       {mode === 'multiplayer' ? (
-        <Suspense fallback={<p className="p-4 text-center font-mono text-white uppercase">Loading multiplayer…</p>}>
+        <Suspense fallback={<p className="p-4 text-center text-white uppercase">Loading multiplayer…</p>}>
           <MultiplayerPage apiUrl={API_URL} initialCode={initialCode} onExit={() => setMode('classic')} />
         </Suspense>
       ) : (

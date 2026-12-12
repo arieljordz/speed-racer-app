@@ -3,7 +3,7 @@ import { MenuPanel } from './MenuPanel.jsx'
 export function SettingsPanel({ settings, onChange, canVibrate, onBack }) {
   return (
     <MenuPanel title="Settings" titleId="settings-title" onBack={onBack}>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2.5">
         <li>
           <Toggle label="Sound effects" checked={settings.sound} onChange={(v) => onChange('sound', v)} autoFocus />
         </li>
@@ -36,15 +36,24 @@ function Toggle({ label, checked, onChange, autoFocus = false }) {
       aria-checked={checked}
       autoFocus={autoFocus}
       onClick={() => onChange(!checked)}
-      className="flex min-h-11 w-full items-center justify-between gap-3 rounded border-2 border-white/20 bg-white/5 px-3 py-2 text-left uppercase hover:border-white/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+      className="panel-card flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left font-bold hover:bg-panel-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
     >
       <span>{label}</span>
-      <span
-        aria-hidden="true"
-        className={`min-w-12 rounded px-2 py-0.5 text-center font-bold ${checked ? 'bg-yellow-300 text-black' : 'bg-white/15 text-white/70'}`}
-      >
-        {checked ? 'On' : 'Off'}
-      </span>
+      <Switch checked={checked} />
     </button>
+  )
+}
+
+/** The visual on/off track; the button around it is the real switch. */
+function Switch({ checked }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative flex h-8 w-14 shrink-0 items-center rounded-full border-[3px] border-ink transition-colors motion-reduce:transition-none ${checked ? 'bg-go' : 'bg-ink/60'}`}
+    >
+      <span
+        className={`absolute size-5 rounded-full border-2 border-ink bg-white transition-[left] motion-reduce:transition-none ${checked ? 'left-[calc(100%-1.4rem)]' : 'left-0.5'}`}
+      />
+    </span>
   )
 }

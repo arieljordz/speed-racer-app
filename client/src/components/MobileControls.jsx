@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, ChevronUpIcon } from './icons.jsx'
 
 // On-screen controls. Each touch pointer is its own input source, so tap
 // and hold follow the same rules as the keyboard, and steering and a pedal
 // can be held at the same time with two thumbs.
 
-const SYMBOL = { left: '◀', right: '▶' }
+const ARROW = { left: ArrowLeftIcon, right: ArrowRightIcon }
 
 function ControlButton({ action, label, input, area, children, className = '' }) {
   // Lit while held: :active alone is not reliable once the pointer is
@@ -37,7 +38,7 @@ function ControlButton({ action, label, input, area, children, className = '' })
       tabIndex={-1}
       data-pressed={pressed ? '' : undefined}
       style={{ gridArea: area }}
-      className={`control-button grid min-h-20 min-w-12 place-items-center rounded-xl border-2 border-white/25 bg-white/10 text-white data-[pressed]:bg-white/30 ${className}`}
+      className={`control-button grid min-h-20 min-w-12 place-items-center rounded-2xl border-[3px] border-ink text-white shadow-[0_5px_0_var(--color-ink)] data-[pressed]:translate-y-1 data-[pressed]:shadow-[0_1px_0_var(--color-ink)] motion-reduce:data-[pressed]:translate-y-0 ${className}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
@@ -57,18 +58,21 @@ export function MobileControls({ input, pedals = false }) {
   if (!input) return null
   return (
     <>
-      {['left', 'right'].map((direction) => (
-        <ControlButton
-          key={direction}
-          action={direction}
-          label={direction === 'left' ? 'Move left' : 'Move right'}
-          input={input}
-          area={direction}
-          className="text-4xl"
-        >
-          <span aria-hidden="true">{SYMBOL[direction]}</span>
-        </ControlButton>
-      ))}
+      {['left', 'right'].map((direction) => {
+        const Arrow = ARROW[direction]
+        return (
+          <ControlButton
+            key={direction}
+            action={direction}
+            label={direction === 'left' ? 'Move left' : 'Move right'}
+            input={input}
+            area={direction}
+            className="bg-panel-raised data-[pressed]:bg-panel-hover"
+          >
+            <Arrow className="size-9" />
+          </ControlButton>
+        )
+      })}
       {pedals && (
         <>
           <ControlButton
@@ -76,10 +80,11 @@ export function MobileControls({ input, pedals = false }) {
             label="Brake"
             input={input}
             area="brake"
-            className="font-mono text-sm font-bold tracking-widest data-[pressed]:border-red-400 data-[pressed]:bg-red-500/50"
+            className="bg-stop/85 text-ink data-[pressed]:bg-stop"
           >
-            <span aria-hidden="true" className="flex flex-col items-center leading-tight">
-              <span className="text-xl">▼</span>BRAKE
+            <span aria-hidden="true" className="flex flex-col items-center gap-1 font-display text-sm leading-none">
+              <ChevronDownIcon className="size-6" />
+              Brake
             </span>
           </ControlButton>
           <ControlButton
@@ -87,10 +92,11 @@ export function MobileControls({ input, pedals = false }) {
             label="Accelerate"
             input={input}
             area="gas"
-            className="font-mono text-sm font-bold tracking-widest data-[pressed]:border-green-300 data-[pressed]:bg-green-500/50"
+            className="bg-go/85 text-ink data-[pressed]:bg-go"
           >
-            <span aria-hidden="true" className="flex flex-col items-center leading-tight">
-              <span className="text-xl">▲</span>GAS
+            <span aria-hidden="true" className="flex flex-col items-center gap-1 font-display text-sm leading-none">
+              <ChevronUpIcon className="size-6" />
+              Gas
             </span>
           </ControlButton>
         </>
