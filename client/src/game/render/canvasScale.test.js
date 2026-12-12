@@ -19,17 +19,12 @@ describe('computeCanvasScale', () => {
     }
   })
 
-  it('uses a whole-number pixel scale when it wastes little space', () => {
-    // 375x700 at 3x: fit is ~2.08 CSS px per unit, 6.25 device px -> 6
+  it('fills the available space with a fractional scale', () => {
+    // 375x700 at 3x: fit is 375 / 180 CSS px per unit.
     const size = computeCanvasScale(375, 700, 3)
-    expect(size.pixelScale).toBe(6)
-    expect(size.canvasWidth).toBe(WORLD.width * 6)
-  })
-
-  it('falls back to a fractional scale when rounding down would waste too much', () => {
-    // fit of 1.9 at 1x would round down to 1x and lose almost half the space
-    const size = computeCanvasScale(WORLD.width * 1.9, WORLD.height * 1.9, 1)
-    expect(size.pixelScale).toBeCloseTo(1.9)
+    expect(size.pixelScale).toBeCloseTo((375 / WORLD.width) * 3)
+    expect(size.cssWidth).toBeCloseTo(375, 0)
+    expect(computeCanvasScale(WORLD.width * 1.9, WORLD.height * 1.9, 1).pixelScale).toBeCloseTo(1.9)
   })
 
   it('handles the device pixel ratio so the canvas stays crisp', () => {

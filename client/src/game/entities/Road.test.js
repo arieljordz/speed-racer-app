@@ -30,12 +30,13 @@ describe('roadside scenery', () => {
     }
   })
 
-  it('places trees, bushes and gaps in roughly the configured mix', () => {
-    const counts = { tree: 0, bush: 0, none: 0 }
+  it('places trees, bushes, rocks and gaps in roughly the configured mix', () => {
+    const counts = { tree: 0, bush: 0, rock: 0, none: 0 }
     const slots = 4000
     for (let k = 0; k < slots; k++) counts[sceneryAt(k, 0) ?? 'none']++
     expect(counts.tree / slots).toBeCloseTo(ROAD.treeChance, 1)
     expect(counts.bush / slots).toBeCloseTo(ROAD.bushChance, 1)
+    expect(counts.rock / slots).toBeCloseTo(ROAD.rockChance, 1)
     expect(counts.none).toBeGreaterThan(0)
   })
 })

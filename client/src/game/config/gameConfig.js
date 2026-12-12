@@ -30,11 +30,12 @@ export const ROAD = {
   edgeLineWidth: 2,
   kerbWidth: 6,
   kerbSegment: 12,
-  // Roadside trees and bushes: one possible item per side every
+  // Roadside trees, bushes and rocks: one possible item per side every
   // scenerySpacing units of road.
   scenerySpacing: 36,
   treeChance: 0.4,
   bushChance: 0.3,
+  rockChance: 0.08,
 }
 
 export const PLAYER = {
@@ -108,6 +109,25 @@ export const EFFECTS = {
   popupDuration: 0.7,
   popupRise: 18,
   popupPoolSize: 8,
+  // Wind streaks fade in from streakFromSpeed (0 = start speed, 1 = max).
+  streakFromSpeed: 0.3,
+  streakCount: 16,
+  streakSpacing: 26,
+  // Exhaust puffs from the player's car.
+  exhaustInterval: 0.09,
+  exhaustLife: 0.45,
+  exhaustPoolSize: 8,
+}
+
+// Purely visual motion. None of it moves hitboxes. Everything except the
+// tyre treads is switched off for players who prefer reduced motion.
+export const MOTION = {
+  // Body bob: amplitude in world units, frequency rising with speed.
+  bobAmplitude: 0.35,
+  bobBaseHz: 1.6,
+  bobSpeedHz: 2.2,
+  // Tilt into a lane change, at its strongest mid-slide.
+  leanDegrees: 6,
 }
 
 export const SCORE = {
@@ -119,18 +139,28 @@ export const SCORE = {
 
 export const COLORS = {
   background: '#0b0d17',
-  grass: '#16351f',
-  grassDark: '#122c1a',
-  road: '#4a4d57',
-  edgeLine: '#e8e8e8',
-  laneDash: '#f4f4f4',
-  kerbA: '#d93a3a',
-  kerbB: '#f4f4f4',
+  // Cartoon palette: bright grass, warm-grey asphalt, bold outlines.
+  grass: '#4fa84a',
+  grassDark: '#45983f',
+  flowers: ['#ffffff', '#ffd84a', '#ff8fb3'],
+  road: '#585d6a',
+  roadSpeckleLight: '#6a707e',
+  roadSpeckleDark: '#4a4f5b',
+  roadEdgeShadow: 'rgba(0, 0, 0, 0.18)',
+  edgeLine: '#f2f2f2',
+  laneDash: '#f7f7f7',
+  kerbA: '#e23c3c',
+  kerbB: '#f7f7f7',
+  outline: '#141821',
   crashOuter: '#ff8c1a',
   crashInner: '#ffe14d',
-  crashSmoke: '#3a3a3a',
+  crashSmoke: '#d9dce3',
+  crashSmokeOutline: '#6b7080',
+  crashBolt: '#8d939f',
+  exhaust: '#e4e7ee',
+  speedStreak: '#ffffff',
   popup: '#ffe14d',
-  popupShadow: '#000000',
+  popupShadow: '#141821',
 }
 
 /** X coordinate of the centre of a lane (0-based). */
