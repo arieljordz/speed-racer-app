@@ -206,6 +206,11 @@ body {
     @apply btn min-w-36 bg-sky text-ink hover:bg-sky-light;
   }
 
+  /* Destructive choice in a confirmation (e.g. leaving a race). */
+  .menu-button-danger {
+    @apply btn min-w-36 bg-stop text-ink hover:brightness-110;
+  }
+
   /* Square icon-only button; always give it an aria-label. */
   .icon-button {
     @apply btn size-12 bg-panel-raised p-0 text-white hover:bg-panel-hover;

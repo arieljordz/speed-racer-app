@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { GameCanvas } from '../components/GameCanvas.jsx'
 import { Garage } from '../components/Garage.jsx'
 import { MobileControls } from '../components/MobileControls.jsx'
@@ -50,6 +51,9 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
   const [settings] = useSettings()
   const [hud, setHud] = useState(EMPTY_HUD)
   const [garageOpen, setGarageOpen] = useState(false)
+  // Race whose "leave?" dialog is open. Tied to the race, so the dialog
+  // goes away by itself when that race ends or another one starts.
+  const [confirmLeaveFor, setConfirmLeaveFor] = useState(null)
   const isTouch = useIsTouchDevice()
   const reducedMotion = usePrefersReducedMotion()
   const mp = useMultiplayer({ client, engine })
@@ -115,9 +119,13 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
     onExit()
   }
 
-  const leaveRace = () => {
-    if (window.confirm('Leave the race? You will be ranked last.')) mp.leaveRoom()
+  // The race keeps running behind the dialog: multiplayer cannot pause.
+  const leaveRace = () => setConfirmLeaveFor(mp.race?.raceId ?? null)
+  const confirmLeave = () => {
+    setConfirmLeaveFor(null)
+    mp.leaveRoom()
   }
+  const leaveDialogOpen = racing && confirmLeaveFor !== null && confirmLeaveFor === mp.race?.raceId
 
   let overlay = null
   if (mp.results) {
@@ -167,6 +175,17 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
             />
             <RaceCountdown startAt={mp.race.startAt} serverNow={serverNow} />
           </>
+        )}
+        {leaveDialogOpen && (
+          <ConfirmDialog
+            title="Leave the race?"
+            message="The race goes on without you, and you will be ranked last."
+            cancelLabel="Keep racing"
+            confirmLabel="Leave"
+            danger
+            onCancel={() => setConfirmLeaveFor(null)}
+            onConfirm={confirmLeave}
+          />
         )}
         {overlay}
         <ul aria-live="polite" className="pointer-events-none absolute inset-x-2 top-[38%] flex flex-col items-center gap-1 text-xs">
