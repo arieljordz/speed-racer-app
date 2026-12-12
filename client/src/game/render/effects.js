@@ -97,7 +97,8 @@ export function drawPopup(ctx, popup) {
   ctx.translate(popup.x, y)
   ctx.scale(Math.max(0.01, s), Math.max(0.01, s))
   ctx.globalAlpha = Math.max(0, 1 - t * t)
-  ctx.font = 'bold 9px "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif'
+  // Bungee matches the HUD; the fallbacks cover the moment before it loads.
+  ctx.font = '8px Bungee, "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'

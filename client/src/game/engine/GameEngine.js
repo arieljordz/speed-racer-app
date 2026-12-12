@@ -86,7 +86,7 @@ export class GameEngine {
     this.crash = null
     this.hudTimer = 0
     this.elapsed = 0
-    this.lastHud = { score: -1, speed: -1, distance: -1, multiplier: -1 }
+    this.lastHud = { score: -1, speed: -1, distance: -1, multiplier: -1, carsPassed: -1 }
 
     this.input = new InputHandler({ onPause: () => this.togglePause() })
     this.loop = new GameLoop({
@@ -398,20 +398,24 @@ export class GameEngine {
     const distance = this.distanceMeters
     // Shown to one decimal, e.g. x1.6.
     const multiplier = Math.round(this.multiplier * 10) / 10
+    // Lets the HUD react to each pass bonus (the score chip bumps).
+    const carsPassed = this.score.carsPassed
     const last = this.lastHud
     if (
       !force &&
       score === last.score &&
       speed === last.speed &&
       distance === last.distance &&
-      multiplier === last.multiplier
+      multiplier === last.multiplier &&
+      carsPassed === last.carsPassed
     )
       return
     last.score = score
     last.speed = speed
     last.distance = distance
     last.multiplier = multiplier
-    this.onHud({ score, speed, distance, multiplier })
+    last.carsPassed = carsPassed
+    this.onHud({ score, speed, distance, multiplier, carsPassed })
   }
 
   render(alpha) {
