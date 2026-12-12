@@ -153,7 +153,9 @@ export function GamePage({ onMultiplayer }) {
           onBack={closePanel}
         />
       )
-    else if (activePanel === PANEL.howToPlay) overlay = <HowToPlay isTouch={isTouch} speedControls={settings.speedControls} onBack={closePanel} />
+    else if (activePanel === PANEL.howToPlay) overlay = (
+        <HowToPlay isTouch={isTouch} speedControls={settings.speedControls} multiplayer={Boolean(onMultiplayer)} onBack={closePanel} />
+      )
     else if (activePanel === PANEL.highScores)
       overlay = <HighScores topScores={scores.topScores} api={api} session={account.session} onBack={closePanel} />
     else if (activePanel === PANEL.account) overlay = <AccountPanel account={account} onBack={closePanel} />

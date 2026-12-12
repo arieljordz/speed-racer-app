@@ -46,6 +46,11 @@ const SOUND_EFFECTS = {
     a.noise({ start: t, duration: 0.6, volume: 0.5, filterFrom: 2000, filterTo: 150 })
     a.tone({ type: 'square', freq: 140, endFreq: 40, start: t, duration: 0.4, volume: 0.25 })
   },
+  // Multiplayer: two racers touching. A short thud, lighter than a crash.
+  bump: (a, t) => {
+    a.noise({ start: t, duration: 0.18, volume: 0.3, filterFrom: 900, filterTo: 200 })
+    a.tone({ type: 'square', freq: 220, endFreq: 110, start: t, duration: 0.12, volume: 0.18 })
+  },
   start: (a, t) => {
     ;[523, 659, 784, 1047].forEach((freq, i) =>
       a.tone({ type: 'square', freq, start: t + i * 0.07, duration: 0.08, volume: 0.12 }),

@@ -70,10 +70,10 @@ describe('RaceSession', () => {
 
   it('moves only the sender’s car', () => {
     const race = makeRace()
-    race.handleInput('a', { seq: 1, tick: 1, dir: -1 }, 1100)
+    race.handleInput('b', { seq: 1, tick: 1, dir: 1 }, 1100)
     race.update(1500)
     expect(race.racers.get('a').timeline.state.lane).toBe(0)
-    expect(race.racers.get('b').timeline.state.lane).toBe(1)
+    expect(race.racers.get('b').timeline.state.lane).toBe(2)
   })
 
   it('runs to the finish and ranks by finish time', () => {
@@ -111,5 +111,81 @@ describe('RaceSession', () => {
     race.markLeft('a')
     race.markLeft('b')
     expect(race.endReason(2000)).toBe('abandoned')
+  })
+})
+
+describe('RaceSession bumps', () => {
+  const nowAt = (race, tick) => race.startAt + tick * STEP_MS + 1
+  const lanes = (race) => race.order.map((id) => race.racers.get(id).timeline.state.lane)
+  const bumps = (race) => race.order.map((id) => race.racers.get(id).timeline.state.bumps)
+
+  /** Runs server updates every 3 ticks (50 ms), calling onTick before each. */
+  const runTo = (race, lastTick, onTick) => {
+    for (let tick = 3; tick <= lastTick; tick += 3) {
+      onTick?.(tick)
+      race.update(nowAt(race, tick))
+    }
+  }
+
+  it('starts racers one per lane in room order', () => {
+    expect(lanes(makeRace(['a', 'b', 'c']))).toEqual([0, 1, 2])
+  })
+
+  it('bumps a car that changes lane into a rival, once the tick is settled', () => {
+    const race = makeRace()
+    race.handleInput('a', { seq: 1, tick: 10, dir: 1 }, nowAt(race, 10))
+    // Contact is around tick 14, but no late input could change it only
+    // after maxRewindTicks: not yet bumped at tick 21.
+    runTo(race, 21)
+    expect(bumps(race)).toEqual([0, 0])
+    expect(race.takeBumped()).toEqual([])
+
+    runTo(race, 60)
+    expect(bumps(race)).toEqual([1, 1])
+    // a changed lane into b, so a bounced back; b kept its lane.
+    expect(lanes(race)).toEqual([0, 1])
+    expect(race.takeBumped().sort()).toEqual(['a', 'b'])
+    expect(race.takeBumped()).toEqual([])
+    // A bump is not a crash, and both cars are protected for a while.
+    expect(race.racers.get('a').timeline.state.crashes).toBe(0)
+    expect(race.racers.get('b').timeline.state.ghost).toBeGreaterThan(0)
+  })
+
+  it('a late input that dodges in time prevents the bump', () => {
+    const race = makeRace()
+    race.handleInput('a', { seq: 1, tick: 10, dir: 1 }, nowAt(race, 10))
+    runTo(race, 60, (tick) => {
+      // b moved away at tick 8, but the input only arrives at tick 21.
+      if (tick === 21) expect(race.handleInput('b', { seq: 1, tick: 8, dir: 1 }, nowAt(race, 21))).toBeNull()
+    })
+    expect(bumps(race)).toEqual([0, 0])
+    expect(lanes(race)).toEqual([1, 2])
+  })
+
+  it('lets cars pass through while protected, and bumps only after they separate', () => {
+    const race = makeRace()
+    // b is protected (as after a crash) when a moves onto it.
+    race.racers.get('b').timeline.state.ghost = 1
+    race.handleInput('a', { seq: 1, tick: 10, dir: 1 }, nowAt(race, 10))
+    // b's protection ends at tick 60 with the cars still stacked at the
+    // same speed: that is not a new contact, so no bump.
+    runTo(race, 150)
+    expect(bumps(race)).toEqual([0, 0])
+    expect(lanes(race)).toEqual([1, 1])
+
+    // a leaves and comes back: a new contact, so a bump and a bounce.
+    race.handleInput('a', { seq: 2, tick: 150, dir: -1 }, nowAt(race, 150))
+    race.handleInput('a', { seq: 3, tick: 200, dir: 1 }, nowAt(race, 200))
+    runTo(race, 260)
+    expect(bumps(race)).toEqual([1, 1])
+    expect(lanes(race)).toEqual([0, 1])
+  })
+
+  it('reports bumps in rankings and snapshots', () => {
+    const race = makeRace()
+    race.handleInput('a', { seq: 1, tick: 10, dir: 1 }, nowAt(race, 10))
+    runTo(race, 60)
+    expect(race.rankings().map((r) => r.bumps)).toEqual([1, 1])
+    expect(race.snapshot(nowAt(race, 60)).players.map((p) => p.bumps)).toEqual([1, 1])
   })
 })

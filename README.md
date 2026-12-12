@@ -57,7 +57,7 @@ The game never needs the network. When the client is built with
 ## Multiplayer (online)
 
 With `VITE_API_URL` set, the menu also offers **Multiplayer**: real-time
-races for up to 4 players, as guests or signed in.
+races for up to 3 players (one per lane), as guests or signed in.
 
 - **Find race**: public matchmaking. Once enough racers are found
   (`MP_MIN_PLAYERS`, default 2), the race starts after a few seconds;
@@ -68,9 +68,12 @@ races for up to 4 players, as guests or signed in.
 - **Join**: enter a code. Full rooms and rooms already racing say so.
 
 Everyone races the same course (same traffic) to a finish line at 1500 m.
-A crash costs time instead of ending the race. Rivals appear as
-labelled ghost cars that never collide with you; ones far ahead or behind
-show as markers at the screen edge. Controls are the same as Classic.
+A crash costs time instead of ending the race. Racers start side by
+side, one per lane in room order. Rivals appear as labelled cars that can
+bump you: both cars slow down (no stall), and a car that changed lane into
+a rival bounces back. After a crash or bump a car blinks and cannot be hit
+for 2 seconds. Rivals far ahead or behind show as markers at the screen
+edge. Controls are the same as Classic.
 
 The server is authoritative: clients send only lane and pedal changes, and the
 server runs every car's simulation, so positions, crashes, finish times

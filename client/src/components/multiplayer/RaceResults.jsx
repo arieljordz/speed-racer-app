@@ -36,6 +36,10 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
               <span aria-hidden="true">💥</span>
               <span className="sr-only">Crashes</span>
             </th>
+            <th scope="col" className="text-right font-normal" title="Bumps">
+              <span aria-hidden="true">🤜</span>
+              <span className="sr-only">Bumps</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -52,6 +56,7 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
               </td>
               <td className="text-right tabular-nums">{STATUS_TEXT[r.status] ?? formatRaceTime(r.finishTime)}</td>
               <td className="text-right tabular-nums">{r.crashes}</td>
+              <td className="text-right tabular-nums">{r.bumps ?? 0}</td>
             </tr>
           ))}
         </tbody>

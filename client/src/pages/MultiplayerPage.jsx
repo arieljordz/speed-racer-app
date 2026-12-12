@@ -70,6 +70,9 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
         if (type === MP_EVENT.crash) {
           audio.play('crash')
           if (settings.vibration && canVibrate) navigator.vibrate(150)
+        } else if (type === MP_EVENT.bump) {
+          audio.play('bump')
+          if (settings.vibration && canVibrate) navigator.vibrate(60)
         } else if (type === MP_EVENT.finish) {
           audio.play('newBest')
         } else {

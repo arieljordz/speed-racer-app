@@ -397,7 +397,9 @@ Security requirements:
 
 ### Multiplayer
 
-Real-time races (up to 4 players) over Socket.IO on the API's port.
+Real-time races over Socket.IO on the API's port. A race holds one racer
+per lane (`laneCount`, so 3 today; `maxPlayers` in `server/src/config/env.js`
+is capped at it), so adding a lane raises the player limit.
 Optional like every online feature: shown only when `VITE_API_URL` is
 set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
 
@@ -416,8 +418,21 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   client. The client predicts its own car with the same code and
   re-syncs from `player_state_sync`.
 - **Race rules.** Sprint to `raceDistance` (1500 m); a crash stalls the
-  car instead of ending the race. Rivals are ghosts (no car-to-car
-  collisions) drawn offset by distance × `relativeSpeed`.
+  car instead of ending the race. Racers start side by side, one per lane
+  in room order (`startLaneFor`). Rivals are solid cars drawn offset by
+  distance × `relativeSpeed`, and can bump you: both cars keep
+  `bumpSpeedFactor` of their speed (no stall), and a car that changed lane
+  into a rival bounces back. After a crash or bump a car is protected for
+  `ghostTime` (2 s) and blinks. Only a new contact bumps: cars that passed
+  through each other while protected, or were just bumped, must separate
+  before they can bump again (`touchingPairs`).
+- **Bumps are decided late, on purpose.** `RaceSession.checkBumps` only
+  looks at ticks older than `maxRewindTicks` (settled: no late input can
+  move a car there any more), in room order, and adds each bump to both
+  timelines as an event (`addBump`), which replays them like a late input.
+  Clients never predict bumps; the server re-syncs bumped players at once,
+  so a bump lands about 0.3 s after contact. Timelines keep `historyTicks`
+  of states for this. Bumps are shown in results but not saved.
 - **State.** Rooms, matchmaking and races live in server memory (single
   instance); finished races go to the `Race` collection and signed-in
   players' `Player.multiplayer` stats. Never store per-tick positions.

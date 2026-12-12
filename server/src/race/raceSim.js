@@ -18,6 +18,10 @@
 // - The race ends at a finish line (raceDistance meters).
 // - A crash does not end the race: the car stalls briefly, then recovers,
 //   with a short period where it cannot crash again.
+// - Racers start side by side, one per lane, and can bump each other. A
+//   bump never stalls: both cars lose speed and get the same protection
+//   window as after a crash. The server decides bumps (it alone sees every
+//   car) and adds them to each car's timeline as events, like inputs.
 //
 // Traffic depends only on distance (gaps use the course speed for the
 // distance reached, not the car's actual speed), so every racer with the
@@ -73,10 +77,18 @@ export const RACE_RULES = Object.freeze({
   boostTime: 1,
   brakeTime: 0.5,
   releaseTime: 0.8,
-  ghostTime: 2, // seconds after a crash in which the car cannot crash again
+  ghostTime: 2, // seconds after a crash or bump in which the car cannot collide again
+  // Racer-to-racer bumps: each car keeps this share of its speed, then
+  // speeds back up like after a stall. A car that changed lane into a
+  // rival bounces back to the lane it came from.
+  bumpSpeedFactor: 0.7,
   // How far back the server will replay a late input (ticks). Larger is
   // kinder to slow connections; smaller leaves less room to react late.
   maxRewindTicks: 18,
+  // Past states each timeline keeps (ticks). More than maxRewindTicks, so
+  // the server can check bumps on ticks no late input can change any more,
+  // even if its timer runs late.
+  historyTicks: 90,
 })
 
 const R = RACE_RULES
@@ -109,12 +121,21 @@ function easeInOut(t) {
   return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)
 }
 
+/**
+ * Starting lane for the racer at `index` in room order: one per lane, left
+ * to right. Rooms hold at most laneCount racers (the server caps them), so
+ * the wrap-around is only a safeguard.
+ */
+export function startLaneFor(index) {
+  return ((index % R.laneCount) + R.laneCount) % R.laneCount
+}
+
 /** A racer at the start line. Plain data, so it can be cloned and sent as JSON. */
-export function createRacerState(seed) {
-  const x = laneX(R.startLane)
+export function createRacerState(seed, lane = R.startLane) {
+  const x = laneX(lane)
   return {
     tick: 0,
-    lane: R.startLane,
+    lane,
     x,
     slideFromX: x,
     slideTime: 0,
@@ -127,6 +148,7 @@ export function createRacerState(seed) {
     stun: 0,
     ghost: 0,
     crashes: 0,
+    bumps: 0,
     carsPassed: 0,
     finished: false,
     finishTime: -1, // seconds, to a fraction of a tick
@@ -309,19 +331,118 @@ export function stepRacer(s) {
   }
 }
 
+// ------------------------------------------------------------ racer bumps
+
+/** Nearest lane to an x position. */
+function laneOfX(x) {
+  const lane = Math.round((x - R.roadLeft) / R.laneWidth - 0.5)
+  return lane < 0 ? 0 : lane > R.laneCount - 1 ? R.laneCount - 1 : lane
+}
+
+/**
+ * True when two racers (states at the same tick) touch. Uses the player
+ * hitbox for both, placed as everyone sees them: rivals are drawn offset
+ * by their distance gap x relativeSpeed, like traffic. Finished cars never
+ * touch; protection is not checked here (see racersOverlap).
+ */
+export function racersTouch(a, b) {
+  if (a.finished || b.finished) return false
+  const width = R.playerWidth - R.playerInsetX * 2
+  const height = R.playerHeight - R.playerInsetY * 2
+  const dx = a.x - b.x
+  const dy = (a.distance - b.distance) * R.relativeSpeed
+  return dx < width && -dx < width && dy < height && -dy < height
+}
+
+/** True when two racers touch and neither is inside its protection window. */
+export function racersOverlap(a, b) {
+  return a.ghost === 0 && b.ghost === 0 && racersTouch(a, b)
+}
+
+/** Key of the pair of indexes i < j in a list of `count` racers. */
+const pairKey = (i, j, count) => i * count + j
+
+/**
+ * Pairs of racers touching at this tick (protected or not), as a Set of
+ * pair keys, to pass to findBumps for the next tick.
+ */
+export function touchingPairs(states) {
+  const pairs = new Set()
+  for (let i = 0; i < states.length; i++) {
+    for (let j = i + 1; j < states.length; j++) {
+      if (states[i] && states[j] && racersTouch(states[i], states[j])) pairs.add(pairKey(i, j, states.length))
+    }
+  }
+  return pairs
+}
+
+/**
+ * Lane `a` bounces back to, or -1. A car is at fault when it is sliding
+ * toward the other car; it returns to the lane it came from.
+ */
+function bounceLane(a, b) {
+  if (!a.sliding) return -1
+  const from = laneOfX(a.slideFromX)
+  if (from === a.lane) return -1
+  return (a.lane - from) * (b.x - a.x) > 0 ? from : -1
+}
+
+/**
+ * Bumps between racers whose states are all at the same tick. `states` is
+ * in a fixed order (room order), so every machine resolves the same pairs
+ * the same way; a car bumped once this tick is protected for the rest.
+ * Only a new contact bumps: a pair in `touching` (touchingPairs of the
+ * previous tick) is skipped, so cars that passed through each other while
+ * protected, or were just bumped, do not bump again until they separate.
+ * Returns [{ a, b, laneA, laneB }] with indexes into `states`.
+ */
+export function findBumps(states, touching = null) {
+  const bumps = []
+  const bumped = new Set()
+  for (let i = 0; i < states.length; i++) {
+    for (let j = i + 1; j < states.length; j++) {
+      if (bumped.has(i) || bumped.has(j)) continue
+      const a = states[i]
+      const b = states[j]
+      if (!a || !b || touching?.has(pairKey(i, j, states.length)) || !racersOverlap(a, b)) continue
+      bumps.push({ a: i, b: j, laneA: bounceLane(a, b), laneB: bounceLane(b, a) })
+      bumped.add(i)
+      bumped.add(j)
+    }
+  }
+  return bumps
+}
+
+/** Applies a bump to one car: speed loss, protection, and maybe a bounce back. */
+export function applyBump(s, lane = -1) {
+  if (s.finished) return
+  s.speed *= R.bumpSpeedFactor
+  s.recovering = true
+  s.ghost = R.ghostTime
+  s.bumps++
+  if (lane >= 0 && lane !== s.lane) {
+    s.lane = lane
+    s.slideFromX = s.x
+    s.slideTime = 0
+    s.sliding = true
+  }
+}
+
 /**
  * A racer plus its recent history, so an input that arrives late can be
  * applied at the tick it was made: rewind to that tick and replay. Used by
  * the server for fairness and by the client to re-sync with the server.
  */
 export class RacerTimeline {
-  constructor(seed, { maxRewindTicks = R.maxRewindTicks } = {}) {
+  constructor(seed, { maxRewindTicks = R.maxRewindTicks, historyTicks = R.historyTicks, lane = R.startLane } = {}) {
     this.maxRewindTicks = maxRewindTicks
-    this.state = createRacerState(seed)
+    this.historyTicks = Math.max(maxRewindTicks, historyTicks)
+    this.state = createRacerState(seed, lane)
     // First tick this timeline has history for (it may start mid-race).
     this.baseTick = 0
-    // Inputs sorted by tick: lane changes { tick, dir, seq } and pedal
-    // changes { tick, pedal, seq }. Same-tick inputs keep arrival order.
+    // Events sorted by tick: lane changes { tick, dir, seq }, pedal changes
+    // { tick, pedal, seq } and bumps { tick, bump: true, lane }. Same-tick
+    // events keep arrival order.
     this.inputs = []
     // tick -> state at the start of that tick (before its inputs).
     this.history = new Map()
@@ -330,6 +451,30 @@ export class RacerTimeline {
   /** The oldest tick an input can still be applied at. */
   get earliestTick() {
     return Math.max(this.baseTick, this.state.tick - this.maxRewindTicks)
+  }
+
+  /** The oldest tick with a stored state. */
+  get oldestHistoryTick() {
+    return Math.max(this.baseTick, this.state.tick - this.historyTicks)
+  }
+
+  /**
+   * Adds a bump at `tick` (decided by the server from settled states). Not
+   * limited by the input rewind window, only by the stored history.
+   * Returns the tick used, or -1 if that tick is no longer stored.
+   */
+  addBump(tick, lane = -1) {
+    if (tick < this.oldestHistoryTick) return -1
+    const event = { tick, bump: true, lane }
+    let i = this.inputs.length
+    while (i > 0 && this.inputs[i - 1].tick > tick) i--
+    this.inputs.splice(i, 0, event)
+    if (tick < this.state.tick) {
+      const target = this.state.tick
+      this.state = cloneRacerState(this.history.get(tick))
+      this.advanceTo(target)
+    }
+    return tick
   }
 
   /**
@@ -369,7 +514,8 @@ export class RacerTimeline {
         const input = inputs[i]
         if (input.tick > s.tick) break
         if (input.tick !== s.tick) continue
-        if (input.pedal !== undefined) setPedal(s, input.pedal)
+        if (input.bump) applyBump(s, input.lane)
+        else if (input.pedal !== undefined) setPedal(s, input.pedal)
         else moveRacer(s, input.dir)
       }
       stepRacer(s)
@@ -391,7 +537,9 @@ export class RacerTimeline {
   }
 
   prune() {
-    const oldest = this.earliestTick
+    // Keep states (and the events needed to replay from them) for
+    // historyTicks; inputs are still clamped to the shorter rewind window.
+    const oldest = this.oldestHistoryTick
     for (const tick of this.history.keys()) {
       if (tick < oldest) this.history.delete(tick)
       else break
@@ -409,6 +557,7 @@ export function statesMatch(a, b) {
     a.lane === b.lane &&
     a.pedal === b.pedal &&
     a.crashes === b.crashes &&
+    a.bumps === b.bumps &&
     a.finished === b.finished &&
     a.enemies.length === b.enemies.length &&
     Math.abs(a.distance - b.distance) < 0.001 &&

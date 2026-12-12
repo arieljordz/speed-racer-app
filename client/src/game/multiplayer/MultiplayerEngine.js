@@ -4,7 +4,7 @@ import { Road } from '../entities/Road.js'
 import { drawBrakeLights, drawCrash } from '../render/effects.js'
 import { ENEMY_MODELS, TREAD_FRAMES, TREAD_STEP, drawCar, drawRacer } from '../render/sprites.js'
 import { InputHandler } from '../systems/InputHandler.js'
-import { FINISH_UNITS, PLAYER_Y, RACE_RULES, RacerTimeline, laneX, statesMatch } from './raceSim.js'
+import { FINISH_UNITS, PLAYER_Y, RACE_RULES, RacerTimeline, laneX, startLaneFor, statesMatch } from './raceSim.js'
 
 const STEP = RACE_RULES.step
 const STEP_MS = STEP * 1000
@@ -12,13 +12,14 @@ const STEP_MS = STEP * 1000
 // tab) is skipped forward without reading input.
 const MAX_STEPS_PER_FRAME = 240
 const HUD_INTERVAL_MS = 100
-// Rivals are drawn semi-transparent: they never collide with you.
-const RIVAL_ALPHA = 0.55
+// Rivals are solid (they can bump you), and blink like your own car while
+// they are inside their protection window after a crash or bump.
+const PROTECTED_ALPHA = 0.45
 // The client keeps 3 s of history so it can replay its own inputs on top
 // of a slightly old server state.
 const CLIENT_REWIND_TICKS = 180
 
-export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', finish: 'finish' }
+export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', bump: 'bump', finish: 'finish' }
 
 /**
  * Draws a multiplayer race and predicts the local car.
@@ -29,9 +30,11 @@ export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', finish: 'f
  * a second the server sends its own copy of our car: if it disagrees with
  * ours at that tick, ours is replaced and our later inputs replayed.
  *
- * Rivals come from server snapshots and are drawn as ghosts, offset by the
- * difference in distance (scaled like traffic, so a rival dodging a car on
- * their road is seen dodging it on yours too).
+ * Rivals come from server snapshots and are drawn as solid cars, offset by
+ * the difference in distance (scaled like traffic, so a rival dodging a car
+ * on their road is seen dodging it on yours too). Bumps between racers are
+ * not predicted: the server decides them on settled ticks and re-syncs the
+ * cars involved, so a bump shows up about 0.3 s after contact.
  *
  * Like GameEngine, it knows nothing about React: the page passes in a
  * clock and callbacks.
@@ -93,7 +96,10 @@ export class MultiplayerEngine {
       if (info.own) this.applyServerState(info.own)
       return
     }
-    const timeline = new RacerTimeline(info.seed, { maxRewindTicks: CLIENT_REWIND_TICKS })
+    // Our starting lane: from the server, else our place in room order.
+    const me = info.entrants.findIndex((e) => e.id === selfId)
+    const lane = info.entrants[me]?.lane ?? startLaneFor(Math.max(0, me))
+    const timeline = new RacerTimeline(info.seed, { maxRewindTicks: CLIENT_REWIND_TICKS, lane })
     if (info.own?.state) timeline.resetTo(info.own.state)
     this.race = {
       raceId: info.raceId,
@@ -105,6 +111,7 @@ export class MultiplayerEngine {
       rivals: new Map(),
       crash: null,
       lastCrashes: timeline.state.crashes,
+      lastBumps: timeline.state.bumps,
       lastPassed: timeline.state.carsPassed,
       finishedNotified: timeline.state.finished,
     }
@@ -212,6 +219,9 @@ export class MultiplayerEngine {
     if (ours && statesMatch(ours, state)) return
     this.corrections++
     timeline.resetTo(state, Math.max(timeline.state.tick, state.tick))
+    // Bumps only ever arrive this way (they are not predicted).
+    if (timeline.state.bumps > race.lastBumps) this.onEvent(MP_EVENT.bump)
+    race.lastBumps = timeline.state.bumps
     race.lastCrashes = timeline.state.crashes
     race.lastPassed = timeline.state.carsPassed
   }
@@ -386,7 +396,9 @@ export class MultiplayerEngine {
         continue
       }
 
-      ctx.globalAlpha = RIVAL_ALPHA
+      // Blink at 5 Hz while protected (visual only).
+      const blink = rival.ghost && Math.floor(performance.now() / 100) % 2 === 0
+      ctx.globalAlpha = blink ? PROTECTED_ALPHA : 1
       drawRacer(ctx, entrant.racer, rival.drawX, y, RACE_RULES.playerWidth, RACE_RULES.playerHeight, 0)
       ctx.globalAlpha = 1
       this.label(ctx, name, rival.drawX, y - 2)

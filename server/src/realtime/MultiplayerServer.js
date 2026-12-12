@@ -56,7 +56,10 @@ const defaultNow = () => performance.timeOrigin + performance.now()
 export class MultiplayerServer {
   constructor(httpServer, config, { now = defaultNow, persist = saveRaceResults, logger = console } = {}) {
     this.config = config
-    this.mp = config.multiplayer
+    // Racers start one per lane, so a race holds at most laneCount players
+    // (adding a lane raises the cap).
+    const maxPlayers = Math.min(config.multiplayer.maxPlayers, RACE_RULES.laneCount)
+    this.mp = { ...config.multiplayer, maxPlayers, minPlayers: Math.min(config.multiplayer.minPlayers, maxPlayers) }
     this.now = now
     this.persist = persist
     this.logger = logger
@@ -624,6 +627,12 @@ export class MultiplayerServer {
     }
 
     this.io.to(room.code).emit('player_state_updated', race.snapshot(now))
+    // A bump changes cars their clients predicted: re-sync those right away.
+    for (const id of race.takeBumped()) {
+      const p = this.players.get(id)
+      const own = race.ownState(id)
+      if (p?.socket && own) p.socket.emit('player_state_sync', own)
+    }
     // Each player's full state a few times a second, so their client can
     // check its prediction; the leaderboard at the same rate.
     if (ticks % 5 === 0) {
@@ -730,7 +739,7 @@ export class MultiplayerServer {
       startAt: race.startAt,
       serverNow: this.now(),
       status: room.status,
-      entrants: [...race.racers.values()].map((r) => ({ id: r.id, name: r.name, racerId: r.racerId })),
+      entrants: [...race.racers.values()].map((r) => ({ id: r.id, name: r.name, racerId: r.racerId, lane: r.lane })),
       own: race.ownState(player.id),
     }
   }

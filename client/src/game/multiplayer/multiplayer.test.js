@@ -78,13 +78,48 @@ describe('MultiplayerEngine', () => {
     runFrame()
     expect(engine.race.timeline.state.tick).toBe(30)
 
-    engine.input.press('left', 'keyboard')
-    engine.input.release('left', 'keyboard')
+    engine.input.press('right', 'keyboard')
+    engine.input.release('right', 'keyboard')
     clock.now += STEP_MS * 2
     runFrame()
-    expect(sent).toEqual([{ seq: 1, tick: 30, dir: -1 }])
-    expect(engine.race.timeline.state.lane).toBe(0)
+    expect(sent).toEqual([{ seq: 1, tick: 30, dir: 1 }])
+    // First in the room starts in the left lane, so this moved to lane 1.
+    expect(engine.race.timeline.state.lane).toBe(1)
     expect(events).toContain('move')
+  })
+
+  it('starts in the lane the server gives, else by room order', () => {
+    const { engine, info } = makeEngine()
+    engine.startRace(info, 'rival')
+    expect(engine.race.timeline.state.lane).toBe(1)
+    expect(engine.race.timeline.state.x).toBe(laneX(1))
+
+    const other = makeEngine()
+    const lanes = { ...info, raceId: 'r2', entrants: info.entrants.map((e, i) => ({ ...e, lane: 2 - i })) }
+    other.engine.startRace(lanes, 'me')
+    expect(other.engine.race.timeline.state.lane).toBe(2)
+  })
+
+  it('plays a bump when the server re-syncs it, without predicting one', () => {
+    const { engine, clock, events, info, runFrame } = makeEngine()
+    engine.startRace(info, 'me')
+    clock.now += STEP_MS * 120
+    runFrame()
+    expect(events).not.toContain('bump')
+
+    const server = new RacerTimeline(77, { lane: 0 })
+    server.advanceTo(60)
+    server.addBump(60)
+    server.advanceTo(100)
+    engine.applyServerState({ state: cloneRacerState(server.state) })
+    expect(engine.corrections).toBe(1)
+    expect(engine.race.timeline.state.bumps).toBe(1)
+    expect(engine.race.timeline.state.ghost).toBeGreaterThan(0)
+    expect(events.filter((e) => e === 'bump')).toHaveLength(1)
+
+    // The same state again is not a second bump.
+    engine.applyServerState({ state: cloneRacerState(server.state) })
+    expect(events.filter((e) => e === 'bump')).toHaveLength(1)
   })
 
   it('sends pedal changes only when they change, and predicts the speed', () => {
@@ -128,19 +163,21 @@ describe('MultiplayerEngine', () => {
     clock.now += STEP_MS * 120
     runFrame()
 
-    const server = new RacerTimeline(77)
+    // 'me' is first in the room, so it starts in the left lane.
+    expect(engine.race.timeline.state.lane).toBe(0)
+    const server = new RacerTimeline(77, { lane: 0 })
     server.advanceTo(100)
     engine.applyServerState({ state: cloneRacerState(server.state) })
     expect(engine.corrections).toBe(0)
 
-    // The server says we moved left at tick 90 (e.g. an input we lost).
-    const other = new RacerTimeline(77)
-    other.addInput(90, -1, 1)
+    // The server says we moved right at tick 90 (e.g. an input we lost).
+    const other = new RacerTimeline(77, { lane: 0 })
+    other.addInput(90, 1, 1)
     other.advanceTo(100)
     engine.applyServerState({ state: cloneRacerState(other.state) })
     expect(engine.corrections).toBe(1)
     expect(engine.race.timeline.state.tick).toBe(120)
-    expect(engine.race.timeline.state.lane).toBe(0)
+    expect(engine.race.timeline.state.lane).toBe(1)
   })
 
   it('rejoins a race from the server’s copy of the car', () => {

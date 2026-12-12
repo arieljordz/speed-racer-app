@@ -2,7 +2,7 @@ import { SCORE, SPEED_CONTROL } from '../game/config/gameConfig.js'
 import { PauseIcon } from './icons.jsx'
 import { MenuPanel } from './MenuPanel.jsx'
 
-export function HowToPlay({ isTouch, speedControls = true, onBack }) {
+export function HowToPlay({ isTouch, speedControls = true, multiplayer = false, onBack }) {
   return (
     <MenuPanel title="How to play" titleId="how-to-play-title" onBack={onBack} focusBack>
       <div className="flex flex-col gap-3">
@@ -62,6 +62,18 @@ export function HowToPlay({ isTouch, speedControls = true, onBack }) {
             <li>+{SCORE.passBonus} for every car you pass</li>
           </ul>
         </div>
+
+        {multiplayer && (
+          <div className="panel-card">
+            <h3 className="mb-1.5 font-display text-sm tracking-wide text-primary uppercase">Multiplayer</h3>
+            <ul className="flex flex-col gap-1">
+              <li>First to the finish line wins. A crash stalls you, it does not end your race.</li>
+              <li>Racers start one per lane and can bump each other: both cars slow down.</li>
+              <li>Change lanes into a rival and you bounce back to your lane.</li>
+              <li>After a crash or bump your car blinks: nothing can hit it for 2 seconds.</li>
+            </ul>
+          </div>
+        )}
 
         <p className="text-muted">Tip: there is always at least one open lane. Look ahead, not at your car.</p>
       </div>

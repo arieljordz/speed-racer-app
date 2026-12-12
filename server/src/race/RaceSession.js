@@ -1,4 +1,4 @@
-import { FINISH_UNITS, RACE_RULES, RacerTimeline } from './raceSim.js'
+import { FINISH_UNITS, RACE_RULES, RacerTimeline, findBumps, startLaneFor, touchingPairs } from './raceSim.js'
 
 const STEP_MS = RACE_RULES.step * 1000
 // A client's clock may run slightly ahead of ours; inputs stamped further
@@ -33,15 +33,25 @@ export class RaceSession {
     this.maxRaceMs = maxRaceMs
     this.firstFinishAt = null
     this.endedAt = null
+    // Room order: it sets the starting lanes (left to right) and the order
+    // bumps are resolved in, so the result never depends on timing.
+    this.order = entrants.map((e) => e.id)
+    // Last tick checked for racer bumps.
+    this.bumpCheckedTick = -1
+    // Pairs touching at that tick: only a new contact is a bump.
+    this.touching = null
+    // Racers bumped since the last takeBumped(), so their clients re-sync now.
+    this.bumped = new Set()
     this.racers = new Map(
-      entrants.map((e) => [
+      entrants.map((e, index) => [
         e.id,
         {
           id: e.id,
           name: e.name,
           racerId: e.racerId,
           userId: e.userId ?? null,
-          timeline: new RacerTimeline(seed),
+          lane: startLaneFor(index),
+          timeline: new RacerTimeline(seed, { lane: startLaneFor(index) }),
           // racing | finished | left
           status: 'racing',
           finishTime: null,
@@ -67,8 +77,9 @@ export class RaceSession {
   }
 
   /**
-   * Advances every racer to the current tick. Returns the racers who
-   * crossed the line since the last update, in crossing order.
+   * Advances every racer to the current tick, applies bumps between
+   * racers, and returns the racers who crossed the line since the last
+   * update, in crossing order.
    */
   update(now) {
     if (this.ended || now < this.startAt) return []
@@ -77,6 +88,9 @@ export class RaceSession {
     for (const racer of this.racers.values()) {
       if (racer.status === 'left') continue
       racer.timeline.advanceTo(tick)
+    }
+    this.checkBumps(tick)
+    for (const racer of this.racers.values()) {
       if (racer.status === 'racing' && racer.timeline.state.finished) {
         racer.status = 'finished'
         racer.finishTime = racer.timeline.state.finishTime
@@ -86,6 +100,45 @@ export class RaceSession {
     if (finished.length > 0 && this.firstFinishAt === null) this.firstFinishAt = now
     finished.sort((a, b) => a.finishTime - b.finishTime)
     return finished
+  }
+
+  /**
+   * Checks racer-to-racer bumps on every tick that has become settled:
+   * older than the input rewind window, so no late input can change where
+   * the cars were. A bump is added to both timelines at that tick, which
+   * replays them from there (like a late input). Only a new contact bumps:
+   * cars still touching from the tick before (they passed through while
+   * protected, or were just bumped) must separate first. Ticks whose
+   * states are no longer stored (a very late timer) are skipped.
+   */
+  checkBumps(tick) {
+    const settled = tick - RACE_RULES.maxRewindTicks
+    const states = Array.from({ length: this.order.length }, () => null)
+    for (let t = Math.max(0, this.bumpCheckedTick + 1); t <= settled; t++) {
+      for (let i = 0; i < this.order.length; i++) {
+        const racer = this.racers.get(this.order[i])
+        // Leavers have stopped; announced finishers keep their result.
+        states[i] = racer.status === 'racing' ? racer.timeline.stateAt(t) : null
+      }
+      const bumps = findBumps(states, this.touching)
+      this.touching = touchingPairs(states)
+      for (const bump of bumps) {
+        const a = this.racers.get(this.order[bump.a])
+        const b = this.racers.get(this.order[bump.b])
+        a.timeline.addBump(t, bump.laneA)
+        b.timeline.addBump(t, bump.laneB)
+        this.bumped.add(a.id)
+        this.bumped.add(b.id)
+      }
+      this.bumpCheckedTick = t
+    }
+  }
+
+  /** Ids of racers bumped since the last call (their clients need a re-sync). */
+  takeBumped() {
+    const ids = [...this.bumped]
+    this.bumped.clear()
+    return ids
   }
 
   /**
@@ -174,6 +227,7 @@ export class RaceSession {
         distance: meters(s.distance),
         rawDistance: s.distance,
         crashes: s.crashes,
+        bumps: s.bumps,
         carsPassed: s.carsPassed,
         sortKey: order[r.status],
       }
@@ -201,6 +255,7 @@ export class RaceSession {
         stunned: s.stun > 0,
         ghost: s.ghost > 0,
         crashes: s.crashes,
+        bumps: s.bumps,
         status: r.status,
       })
     }

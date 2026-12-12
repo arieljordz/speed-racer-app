@@ -123,14 +123,15 @@ describe('private rooms', () => {
     expect(await call(socket, 'join_room', { code: '<script>' })).toMatchObject({ ok: false, error: 'invalid_payload' })
   })
 
-  it('shows joiners to everyone and refuses a fifth player', async () => {
-    const { host, code } = await roomWith(4)
+  it('shows joiners to everyone and refuses a player past the lane count', async () => {
+    // One starting lane per racer: 3 lanes, so 3 players.
+    const { host, code } = await roomWith(3)
     const update = next(host, 'room_updated')
-    const fifth = await connect()
-    expect(await call(fifth, 'join_room', { code })).toMatchObject({ ok: false, error: 'room_full' })
-    const fourth = clients[3]
-    await call(fourth, 'leave_room')
-    expect((await update).room.players).toHaveLength(3)
+    const fourth = await connect()
+    expect(await call(fourth, 'join_room', { code })).toMatchObject({ ok: false, error: 'room_full' })
+    const third = clients[2]
+    await call(third, 'leave_room')
+    expect((await update).room.players).toHaveLength(2)
   })
 
   it('lets only the host start, and only when everyone is ready', async () => {
@@ -149,6 +150,10 @@ describe('private rooms', () => {
     expect(a.raceId).toBe(b.raceId)
     expect(a.seed).toBe(b.seed)
     expect(a.entrants).toHaveLength(2)
+    // One lane each, in room order: the host on the left.
+    expect(a.entrants.map((e) => e.lane)).toEqual([0, 1])
+    expect(a.own.state.lane).toBe(0)
+    expect(b.own.state.lane).toBe(1)
     await next(host, 'race_started')
   })
 

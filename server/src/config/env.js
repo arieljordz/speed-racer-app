@@ -50,6 +50,7 @@ export function loadConfig(env = process.env) {
     // rate limiting sees the real client IP.
     trustProxy: Number(env.TRUST_PROXY ?? (isProduction ? 1 : 0)),
     multiplayer: {
+      // Also capped at the lane count (one starting lane each), see MultiplayerServer.
       maxPlayers: 4,
       // Players needed to start a race (private rooms and matchmaking).
       minPlayers: intFrom(env.MP_MIN_PLAYERS, 2, 1, 4),
