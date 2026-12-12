@@ -1,6 +1,9 @@
+import { BackIcon } from './icons.jsx'
+
 /**
- * Full-frame panel used by the menu screens (How to Play, High Scores,
- * Settings). Escape or the Back button returns to the previous screen.
+ * Full-frame panel used by the menu screens (Garage, How to Play, High
+ * Scores, Settings, Account). The back arrow (top-left) or Escape returns
+ * to the previous screen.
  */
 export function MenuPanel({ title, titleId, onBack, focusBack = false, children }) {
   const onKeyDown = (event) => {
@@ -15,15 +18,17 @@ export function MenuPanel({ title, titleId, onBack, focusBack = false, children 
     <section
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
-      className="overlay-panel absolute inset-0 flex flex-col gap-3 overflow-y-auto bg-black/85 p-3 font-mono text-white"
+      className="overlay-panel absolute inset-0 flex flex-col gap-3 overflow-y-auto bg-page/92 p-3 text-white motion-safe:animate-panel-in"
     >
-      <h2 id={titleId} className="text-center text-lg font-bold tracking-widest text-yellow-300 uppercase">
-        {title}
-      </h2>
-      <div className="flex-1 text-[clamp(10px,5.5cqw,14px)] leading-relaxed">{children}</div>
-      <button type="button" autoFocus={focusBack} onClick={onBack} className="menu-button self-center">
-        Back
-      </button>
+      <header className="grid grid-cols-[3rem_1fr_3rem] items-center gap-2">
+        <button type="button" autoFocus={focusBack} onClick={onBack} aria-label="Back" className="icon-button">
+          <BackIcon />
+        </button>
+        <h2 id={titleId} className="screen-title text-center text-[clamp(1.1rem,8cqw,1.6rem)] leading-none">
+          {title}
+        </h2>
+      </header>
+      <div className="flex-1 text-[clamp(12px,5cqw,15px)] leading-relaxed">{children}</div>
     </section>
   )
 }

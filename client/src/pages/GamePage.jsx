@@ -184,7 +184,14 @@ export function GamePage({ onMultiplayer }) {
       activePanel === PANEL.settings ? (
         settingsPanel
       ) : (
-        <PauseOverlay onResume={resume} onSettings={() => openPanel(PANEL.settings)} onQuit={toMenu} />
+        <PauseOverlay
+          onResume={resume}
+          onRestart={start}
+          onSettings={() => openPanel(PANEL.settings)}
+          onQuit={toMenu}
+          settings={settings}
+          onChange={setSetting}
+        />
       )
   } else if (gameState === GAME_STATE.gameOver && lastRun) {
     overlay = (
@@ -212,6 +219,7 @@ export function GamePage({ onMultiplayer }) {
             score={hud.score}
             best={scores.bestScore}
             speed={hud.speed}
+            carsPassed={hud.carsPassed}
             multiplier={settings.speedControls ? (hud.multiplier ?? 1) : undefined}
             showPause={gameState === GAME_STATE.running}
             onPause={() => engine.pause()}
