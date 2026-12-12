@@ -1,16 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { COLORS } from '../game/config/gameConfig.js'
 import { RACERS } from '../game/config/racers.js'
-import { CAR_MAPS, drawRacer } from '../game/render/sprites.js'
+import { CAR_BOX, drawRacer } from '../game/render/sprites.js'
 import { MenuPanel } from './MenuPanel.jsx'
 
-// Preview scene in sprite pixels: the racer on a short strip of road.
-const SPRITE_WIDTH = CAR_MAPS.nova[0].length
-const SPRITE_HEIGHT = CAR_MAPS.nova.length
-const SCENE_WIDTH = SPRITE_WIDTH + 10
-const SCENE_HEIGHT = SPRITE_HEIGHT + 4
-// Whole-number scale keeps the pixel art crisp.
-const PREVIEW_SCALE = 4
+// Preview scene in world units: the racer on a short strip of road.
+const SCENE_WIDTH = CAR_BOX.width + 20
+const SCENE_HEIGHT = CAR_BOX.height + 8
+// CSS pixels per world unit.
+const PREVIEW_SCALE = 2
 
 // Full class names, so Tailwind can find them in the source.
 const SLIDE_CLASS = {
@@ -106,7 +104,7 @@ function ArrowButton({ label, onClick, children }) {
   )
 }
 
-/** Draws the racer on a strip of road, at a whole-number scale. */
+/** Draws the racer on a strip of road. */
 function RacerPreview({ racer, className }) {
   const canvasRef = useRef(null)
   const cssWidth = SCENE_WIDTH * PREVIEW_SCALE
@@ -114,28 +112,31 @@ function RacerPreview({ racer, className }) {
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
-    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1))
+    const dpr = window.devicePixelRatio || 1
     canvas.width = cssWidth * dpr
     canvas.height = cssHeight * dpr
     const ctx = canvas.getContext('2d')
     ctx.setTransform(PREVIEW_SCALE * dpr, 0, 0, PREVIEW_SCALE * dpr, 0, 0)
-    ctx.imageSmoothingEnabled = false
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
 
     ctx.fillStyle = COLORS.road
     ctx.fillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT)
-    // Lane dashes either side of the car.
+    // Rounded lane dashes either side of the car.
     ctx.fillStyle = COLORS.laneDash
-    for (let y = 0; y < SCENE_HEIGHT; y += 5) {
-      ctx.fillRect(1, y, 1, 3)
-      ctx.fillRect(SCENE_WIDTH - 2, y, 1, 3)
+    for (let y = -4; y < SCENE_HEIGHT; y += 12) {
+      ctx.beginPath()
+      ctx.roundRect(2, y, 2, 8, 1)
+      ctx.roundRect(SCENE_WIDTH - 4, y, 2, 8, 1)
+      ctx.fill()
     }
-    drawRacer(ctx, racer, SCENE_WIDTH / 2, 2, SPRITE_WIDTH, SPRITE_HEIGHT)
+    drawRacer(ctx, racer, SCENE_WIDTH / 2, 4, CAR_BOX.width, CAR_BOX.height)
   }, [racer, cssWidth, cssHeight])
 
   return (
     <canvas
       ref={canvasRef}
-      className={`block [image-rendering:pixelated] ${className ?? ''}`}
+      className={`block rounded ${className ?? ''}`}
       style={{ width: cssWidth, height: cssHeight }}
     />
   )

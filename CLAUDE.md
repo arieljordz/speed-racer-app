@@ -9,7 +9,7 @@ repository.
 Build **Retro Racing**, a responsive, installable Progressive Web App
 (PWA) inspired by classic handheld brick-game racing games.
 
-The game is a 2D, top-down, pixel-art arcade racer:
+The game is a 2D, top-down, cartoon-style arcade racer:
 
 - The player's car stays near the bottom of the play area.
 - The road scrolls continuously to create the feeling of forward movement.
@@ -32,8 +32,10 @@ multiplayer, or elaborate backend features.
    and device sizes.
 4. Make the app installable as a PWA and support offline gameplay after
    the app has been cached.
-5. Use a nostalgic pixel-art arcade visual direction: dark background,
-   gray road, clear lane markings, and colorful cars.
+5. Use a smooth, animated-cartoon visual direction (see §9): gray road,
+   clear lane markings, bright grass, and colorful cel-shaded cars. The
+   game used pixel art until it was deliberately replaced; do not switch
+   back.
 6. Keep the game engine independent from React UI components.
 7. Keep the initial game usable without signing in or having a network
    connection.
@@ -185,9 +187,11 @@ screens.
   and its controls.
 - Do not assume a fixed screen resolution or hard-code one device size.
 
-For pixel-art rendering, use integer scaling where practical and disable
-image smoothing when drawing pixel sprites. If the viewport cannot use
-an integer scale, prioritize correct proportions and clear rendering.
+The art is drawn with Canvas paths, so the Canvas fills the available
+space at any (fractional) scale with image smoothing on. Cars, scenery
+and road textures are drawn once into cached images at the current
+pixel scale (`render/sprites.js`, `render/roadArt.js`) and redrawn only
+when the scale changes; keep per-frame path drawing to simple shapes.
 
 ## 6. Game engine architecture
 
@@ -387,12 +391,21 @@ is unavailable.
 
 ## 9. Visual and interaction direction
 
-Use a clean retro arcade aesthetic:
+Game art uses a smooth, cel-shaded cartoon style, like an animated show:
 
-- Pixel-art cars and road details.
-- Dark surrounding background.
-- Gray road surface with high-contrast lane dividers.
-- Bright, distinguishable player and enemy vehicles.
+- Cars: bold dark outline, flat body color, one shade tone, one glossy
+  highlight, soft drop shadow, seen straight from above. Cars have no
+  faces; personality comes from shape, color, livery and motion. Each
+  model is data in `CAR_MODELS` (`render/sprites.js`).
+- Road: speckled asphalt, rounded red/white kerbs, high-contrast lane
+  dashes, two-tone grass with flowers, round trees, bushes and rocks.
+- Motion is visual only and never moves hitboxes: tyre treads always
+  turn; body bob, lean into lane changes, speed streaks and exhaust
+  puffs are off when the player prefers reduced motion.
+- Dark surrounding page background around the game area.
+- Bright, distinguishable player and enemy vehicles. Selectable racers
+  carry a white roof roundel that traffic never has.
+- Menus and HUD keep the compact retro arcade look.
 - Compact arcade-style HUD.
 - Clear start, pause, and game-over overlays.
 - Responsive menus and large touch targets on mobile (at least 48 × 48
@@ -401,8 +414,8 @@ Use a clean retro arcade aesthetic:
 Do not use copyrighted game assets, logos, or copied artwork. Prefer
 original, generated, or properly licensed assets, and record the source
 and license of any third-party asset. If sprites are not yet available,
-use simple Canvas-drawn placeholder cars and replace them later without
-changing game logic.
+keep drawing them in code behind `drawCar`/`drawRacer`, so illustrated
+assets can replace them later without changing game logic.
 
 Sound should be optional and have independent sound/music settings. Do
 not autoplay audio before a user interaction.
@@ -475,7 +488,7 @@ npm test             # Vitest, single run
 npm run test:watch   # Vitest, watch mode
 npm run test:e2e     # Playwright (builds, then tests the production preview)
 npm run lint         # oxlint
-npm run icons        # regenerate PWA icons in public/icons/
+npm run icons        # regenerate PWA icons in public/icons/ (headless Chromium)
 
 # First Playwright run on a machine:
 npx playwright install chromium

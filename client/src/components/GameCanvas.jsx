@@ -54,7 +54,7 @@ export function GameCanvas({ engine, children }) {
       >
         <canvas
           ref={canvasRef}
-          className="block h-full w-full [image-rendering:pixelated]"
+          className="block h-full w-full"
           aria-label="Retro Racing game area"
           role="img"
         />

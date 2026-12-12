@@ -85,3 +85,27 @@ describe('PlayerCar', () => {
     expect(mid).toBeLessThan(car.x)
   })
 })
+
+describe('PlayerCar lean (drawing only)', () => {
+  it('leans toward the move, strongest mid-slide, and not at rest', () => {
+    const car = new PlayerCar()
+    expect(car.leanAmount()).toBe(0)
+    car.moveBy(1)
+    car.update(PLAYER.laneChangeDuration / 2)
+    expect(car.leanAmount()).toBeCloseTo(1, 1)
+    car.update(PLAYER.laneChangeDuration)
+    expect(car.leanAmount()).toBe(0)
+
+    car.moveBy(-1)
+    car.update(PLAYER.laneChangeDuration / 4)
+    expect(car.leanAmount()).toBeLessThan(0)
+  })
+
+  it('does not change the hitbox', () => {
+    const car = new PlayerCar()
+    car.moveBy(1)
+    car.update(PLAYER.laneChangeDuration / 2)
+    const box = { ...car.getBounds() }
+    expect(box.x).toBeCloseTo(car.x - PLAYER.width / 2 + PLAYER.hitboxInsetX)
+  })
+})

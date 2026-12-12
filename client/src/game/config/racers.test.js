@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAR_MAPS, ENEMY_MODELS } from '../render/sprites.js'
+import { CAR_MODELS, ENEMY_MODELS } from '../render/sprites.js'
 import { ENEMY } from './gameConfig.js'
 import { DEFAULT_RACER_ID, RACERS, getRacer, isRacerId } from './racers.js'
 
@@ -20,10 +20,10 @@ describe('racers', () => {
 
   it('gives every racer a sprite of its own and valid colours', () => {
     for (const racer of RACERS) {
-      expect(CAR_MAPS[racer.model]).toBeDefined()
+      expect(CAR_MODELS[racer.model]).toBeDefined()
       expect(ENEMY_MODELS).not.toContain(racer.model)
       // The roof roundel is what sets racers apart from traffic.
-      expect(CAR_MAPS[racer.model].join('')).toContain('OO')
+      expect(CAR_MODELS[racer.model].racer).toBe(true)
       for (const color of Object.values(racer.colors)) expect(color).toMatch(HEX)
       expect(racer.name).toBeTruthy()
       expect(racer.tagline).toBeTruthy()
@@ -31,7 +31,7 @@ describe('racers', () => {
   })
 
   it('never puts a roundel on traffic', () => {
-    for (const model of ENEMY_MODELS) expect(CAR_MAPS[model].join('')).not.toContain('O')
+    for (const model of ENEMY_MODELS) expect(CAR_MODELS[model].racer).toBeFalsy()
   })
 
   it('only avoids real traffic colours, leaving at least two', () => {

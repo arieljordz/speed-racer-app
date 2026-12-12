@@ -324,3 +324,39 @@ describe('player racer', () => {
     expect(engine.spawner.colors).toContain('#ffd23f')
   })
 })
+
+describe('visual motion', () => {
+  const loopOptions = { requestFrame: () => 1, cancelFrame: () => {} }
+
+  it('puffs exhaust while running, but not with reduced motion', () => {
+    const engine = new GameEngine({ loopOptions })
+    engine.start()
+    for (let i = 0; i < 30; i++) engine.update(1 / 60)
+    expect(engine.exhaust.some((p) => p.active)).toBe(true)
+
+    const calm = new GameEngine({ loopOptions, reducedMotion: true })
+    calm.start()
+    for (let i = 0; i < 30; i++) calm.update(1 / 60)
+    expect(calm.exhaust.some((p) => p.active)).toBe(false)
+  })
+
+  it('never changes gameplay: same seed, same traffic and score with or without motion', () => {
+    const play = (reducedMotion) => {
+      let seed = 42
+      const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+      const engine = new GameEngine({ loopOptions, random, reducedMotion })
+      engine.start()
+      for (let i = 0; i < 600 && engine.state === GAME_STATE.running; i++) engine.update(1 / 60)
+      return { score: engine.currentScore, lanes: engine.enemies.filter((e) => e.active).map((e) => [e.lane, e.y]) }
+    }
+    expect(play(false)).toEqual(play(true))
+  })
+
+  it('reports speed as a 0..1 fraction', () => {
+    const engine = new GameEngine({ loopOptions })
+    engine.start()
+    expect(engine.speedFraction).toBe(0)
+    engine.difficulty.speed = DIFFICULTY.maxSpeed * 2
+    expect(engine.speedFraction).toBe(1)
+  })
+})
