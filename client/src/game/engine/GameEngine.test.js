@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, SCORE, SPEED_CONTROL, WORLD } from '../config/gameConfig.js'
+import { DIFFICULTY, EFFECTS, ENEMY, PLAYER, ROAD, SCORE, SPEED_CONTROL, WORLD } from '../config/gameConfig.js'
 import { ENEMY_MODELS } from '../render/sprites.js'
 import { GAME_EVENT, GAME_STATE, GameEngine } from './GameEngine.js'
 
@@ -267,9 +267,12 @@ describe('GameEngine events and effects', () => {
     engine.start()
     expect(events(onEvent)).toEqual([GAME_EVENT.start])
 
-    engine.input.press('right', 'keyboard')
-    engine.input.release('right', 'keyboard')
-    engine.update(STEP)
+    // Tap right until the last lane.
+    for (let lane = PLAYER.startLane; lane < ROAD.laneCount - 1; lane++) {
+      engine.input.press('right', 'keyboard')
+      engine.input.release('right', 'keyboard')
+      engine.update(STEP)
+    }
     expect(events(onEvent)).toContain(GAME_EVENT.move)
 
     // Moving right again from the last lane is not a move.

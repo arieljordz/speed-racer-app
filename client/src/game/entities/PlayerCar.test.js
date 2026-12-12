@@ -37,8 +37,7 @@ describe('PlayerCar', () => {
     settle(car)
     expect(car.lane).toBe(0)
 
-    car.moveBy(1)
-    car.moveBy(1)
+    for (let i = 1; i < ROAD.laneCount; i++) car.moveBy(1)
     expect(car.moveBy(1)).toBe(false)
     settle(car)
     expect(car.lane).toBe(ROAD.laneCount - 1)

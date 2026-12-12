@@ -10,7 +10,7 @@ const ALL_LANES = Array.from({ length: ROAD.laneCount }, (_, i) => i)
  * can never overlap.
  *
  * Fairness rules:
- * - A row blocks at most laneCount - 1 lanes (one or two cars).
+ * - A row blocks at most laneCount - 1 lanes (a "wall" leaves one gap).
  * - At least one lane is free in both this row and the previous row, so a
  *   player can always get through two consecutive rows without changing
  *   lane.

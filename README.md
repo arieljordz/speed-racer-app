@@ -1,7 +1,7 @@
 # Retro Racing
 
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
-Dodge traffic across three lanes; the road keeps getting faster.
+Dodge traffic across four lanes; the road keeps getting faster.
 
 **Status:** Phases 1–4 done: a complete Classic mode with traffic,
 collisions, scoring, rising difficulty, a main menu (How to Play, High
@@ -57,7 +57,7 @@ The game never needs the network. When the client is built with
 ## Multiplayer (online)
 
 With `VITE_API_URL` set, the menu also offers **Multiplayer**: real-time
-races for up to 3 players (one per lane), as guests or signed in.
+races for up to 4 players (one per lane), as guests or signed in.
 
 - **Find race**: public matchmaking. Once enough racers are found
   (`MP_MIN_PLAYERS`, default 2), the race starts after a few seconds;

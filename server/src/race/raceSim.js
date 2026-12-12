@@ -32,9 +32,9 @@ export const RACE_RULES = Object.freeze({
   step: 1 / 60,
   worldHeight: 320,
   // Road: matches ROAD in gameConfig.js.
-  roadLeft: 30,
-  laneWidth: 40,
-  laneCount: 3,
+  roadLeft: 20,
+  laneWidth: 35,
+  laneCount: 4,
   // Player car: matches PLAYER.
   playerWidth: 20,
   playerHeight: 32,
@@ -155,7 +155,7 @@ export function createRacerState(seed, lane = R.startLane) {
     rng: seed >>> 0,
     travel: 0,
     nextGap: R.firstRowGap,
-    prevBlocked: [false, false, false],
+    prevBlocked: Array.from({ length: R.laneCount }, () => false),
     lastColor: -1,
     nextEnemyId: 1,
     // { id, lane, y, color, model, passed }; color/model are indexes.
@@ -215,8 +215,8 @@ function pedalSpeed(courseSpeed, factor) {
   return Math.min(courseSpeed * factor, Math.max(courseSpeed, R.maxBoostSpeed))
 }
 
-const ALL_LANES = [0, 1, 2]
-const rowBlocked = [false, false, false]
+const ALL_LANES = Array.from({ length: R.laneCount }, (_, i) => i)
+const rowBlocked = Array.from({ length: R.laneCount }, () => false)
 
 /** Same fairness rules as SpawnManager: one lane is always passable. */
 function chooseRow(s, doubleChance) {
@@ -378,13 +378,15 @@ export function touchingPairs(states) {
 
 /**
  * Lane `a` bounces back to, or -1. A car is at fault when it is sliding
- * toward the other car; it returns to the lane it came from.
+ * toward the other car; it returns to the lane it came from. "Toward" is
+ * measured from where the slide started, so two cars swapping lanes that
+ * meet at the same x both bounce.
  */
 function bounceLane(a, b) {
   if (!a.sliding) return -1
   const from = laneOfX(a.slideFromX)
   if (from === a.lane) return -1
-  return (a.lane - from) * (b.x - a.x) > 0 ? from : -1
+  return (a.lane - from) * (b.x - a.slideFromX) > 0 ? from : -1
 }
 
 /**

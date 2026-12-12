@@ -63,11 +63,13 @@ test.describe('gameplay', () => {
   })
 
   test('ends the run on a crash and records it in the high scores', async ({ page }) => {
+    // An idle car meets traffic at random; with four lanes that can take a while.
+    test.setTimeout(150_000)
     await page.goto('/')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
 
-    // Without steering, traffic in the middle lane soon hits the player.
-    await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 45_000 })
+    // Without steering, traffic in the starting lane soon hits the player.
+    await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 120_000 })
     await expect(page.getByText('New best!')).toBeVisible()
 
     await page.getByRole('button', { name: 'Main menu' }).click()
@@ -77,9 +79,10 @@ test.describe('gameplay', () => {
   })
 
   test('restarts after game over', async ({ page }) => {
+    test.setTimeout(150_000)
     await page.goto('/')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible({ timeout: 120_000 })
     await page.getByRole('button', { name: 'Play again' }).click()
     await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
   })

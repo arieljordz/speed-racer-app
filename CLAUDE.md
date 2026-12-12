@@ -13,7 +13,7 @@ The game is a 2D, top-down, cartoon-style arcade racer:
 
 - The player's car stays near the bottom of the play area.
 - The road scrolls continuously to create the feeling of forward movement.
-- The road has three lanes.
+- The road has four lanes.
 - Enemy vehicles spawn in lanes and move toward the player.
 - The player switches lanes left and right to avoid collisions.
 - The game becomes progressively faster and more challenging.
@@ -102,7 +102,7 @@ approval.
 
 ### Game screen
 
-- Render a top-down road with three clearly distinguishable lanes.
+- Render a top-down road with four clearly distinguishable lanes.
 - Keep the player vehicle near the bottom of the game area.
 - Scroll road markings continuously.
 - Spawn enemy cars in valid lanes with sensible spacing.
@@ -118,7 +118,7 @@ approval.
 
 Movement is **lane-based**:
 
-- The player car is always in, or moving between, one of the three lanes.
+- The player car is always in, or moving between, one of the four lanes.
 - A move input changes the target lane by one. The car slides to the
   target lane with a short animation (about 100 ms) rather than
   teleporting.
@@ -398,7 +398,7 @@ Security requirements:
 ### Multiplayer
 
 Real-time races over Socket.IO on the API's port. A race holds one racer
-per lane (`laneCount`, so 3 today; `maxPlayers` in `server/src/config/env.js`
+per lane (`laneCount`, so 4 today; `maxPlayers` in `server/src/config/env.js`
 is capped at it), so adding a lane raises the player limit.
 Optional like every online feature: shown only when `VITE_API_URL` is
 set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
@@ -635,7 +635,7 @@ that the feature runs and behaves as intended.
 - Set up Tailwind, ESLint, and Vitest.
 - Create the responsive game page and Canvas with the 180 × 320 logical
   resolution.
-- Draw the road and three lanes.
+- Draw the road and its lanes.
 - Draw the player car.
 - Implement the fixed-timestep game loop.
 - Implement lane-based left/right keyboard controls.

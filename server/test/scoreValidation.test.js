@@ -61,9 +61,9 @@ describe('maxCarsPassed', () => {
     expect(maxCarsPassed(10)).toBe(0)
   })
 
-  it('allows two cars per row', () => {
+  it('allows a wall of laneCount - 1 cars per row', () => {
     expect(maxCarsPassed(1000)).toBeGreaterThan(0)
-    expect(maxCarsPassed(1000) % 2).toBe(0)
+    expect(maxCarsPassed(1000) % (RULES.laneCount - 1)).toBe(0)
   })
 })
 

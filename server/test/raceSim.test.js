@@ -246,13 +246,13 @@ describe('racer bumps', () => {
   }
 
   it('starts racers one per lane, left to right', () => {
-    expect([0, 1, 2].map(startLaneFor)).toEqual([0, 1, 2])
+    expect([0, 1, 2, 3].map(startLaneFor)).toEqual([0, 1, 2, 3])
     // More racers than lanes only wraps (the server caps rooms at laneCount).
     expect(startLaneFor(R.laneCount)).toBe(0)
     const a = createRacerState(1, startLaneFor(0))
-    const b = createRacerState(1, startLaneFor(2))
+    const b = createRacerState(1, startLaneFor(3))
     expect(a.x).toBe(laneX(0))
-    expect(b.x).toBe(laneX(2))
+    expect(b.x).toBe(laneX(3))
   })
 
   it('touches only when the hitboxes overlap where everyone sees the cars', () => {
@@ -284,7 +284,7 @@ describe('racer bumps', () => {
   })
 
   it('bounces back the car that changed lane into a rival', () => {
-    const a = slideInto(racer(0), 1, 30)
+    const a = slideInto(racer(0), 1, 25)
     const b = racer(1)
     b.tick = a.tick
     b.distance = a.distance
@@ -293,10 +293,11 @@ describe('racer bumps', () => {
   })
 
   it('bounces both cars when they change lanes into each other', () => {
-    const a = slideInto(racer(0), 1, 34)
-    const b = slideInto(racer(2), -1, 34)
+    // Neighbours swapping lanes meet halfway, while both are still sliding.
+    const a = slideInto(racer(0), 1, 12)
+    const b = slideInto(racer(1), -1, 12)
     b.distance = a.distance
-    expect(findBumps([a, b])).toEqual([{ a: 0, b: 1, laneA: 0, laneB: 2 }])
+    expect(findBumps([a, b])).toEqual([{ a: 0, b: 1, laneA: 0, laneB: 1 }])
   })
 
   it('treats a bump in the same lane as a rear-end: no bounce', () => {

@@ -124,14 +124,14 @@ describe('private rooms', () => {
   })
 
   it('shows joiners to everyone and refuses a player past the lane count', async () => {
-    // One starting lane per racer: 3 lanes, so 3 players.
-    const { host, code } = await roomWith(3)
+    // One starting lane per racer: 4 lanes, so 4 players.
+    const { host, code } = await roomWith(4)
     const update = next(host, 'room_updated')
-    const fourth = await connect()
-    expect(await call(fourth, 'join_room', { code })).toMatchObject({ ok: false, error: 'room_full' })
-    const third = clients[2]
-    await call(third, 'leave_room')
-    expect((await update).room.players).toHaveLength(2)
+    const fifth = await connect()
+    expect(await call(fifth, 'join_room', { code })).toMatchObject({ ok: false, error: 'room_full' })
+    const fourth = clients[3]
+    await call(fourth, 'leave_room')
+    expect((await update).room.players).toHaveLength(3)
   })
 
   it('lets only the host start, and only when everyone is ready', async () => {

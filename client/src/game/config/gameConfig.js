@@ -14,8 +14,9 @@ export const LOOP = {
   maxFrameTime: 0.25,
 }
 
-const ROAD_WIDTH = 120
-const LANE_COUNT = 3
+// Four lanes of 35 leave 20 units of verge each side for kerbs and trees.
+const ROAD_WIDTH = 140
+const LANE_COUNT = 4
 
 export const ROAD = {
   laneCount: LANE_COUNT,
@@ -44,6 +45,7 @@ export const PLAYER = {
   height: 32,
   // Distance between the car's bottom edge and the bottom of the world.
   bottomMargin: 24,
+  // Second lane from the left (there is no middle lane with four).
   startLane: 1,
   // Time to slide from one lane to the next.
   laneChangeDuration: 0.1,

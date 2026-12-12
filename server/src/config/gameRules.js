@@ -17,7 +17,7 @@ export const RULES = {
   maxSpeed: 320,
   rampDistance: 4000, // meters
   // Enemy traffic.
-  laneCount: 3,
+  laneCount: 4,
   relativeSpeed: 0.6,
   minRowGap: 92, // world units, top to top
   firstRowGap: 120, // world units
