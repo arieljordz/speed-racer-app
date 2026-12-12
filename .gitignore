@@ -14,3 +14,6 @@ test-results/
 .vscode/*
 !.vscode/extensions.json
 .claude/settings.local.json
+
+# Local database exports (contain password hashes)
+db-backups/
