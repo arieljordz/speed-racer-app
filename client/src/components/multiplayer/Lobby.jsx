@@ -1,31 +1,32 @@
 import { useState } from 'react'
 import { getRacer } from '../../game/config/racers.js'
+import { CloseIcon } from '../icons.jsx'
 import { ConnectionBadge } from './ConnectionBadge.jsx'
 import { roomLink } from './format.js'
 
 function PlayerRow({ player, isMe, canKick, onKick }) {
   const racer = getRacer(player.racerId)
   return (
-    <li className="flex items-center gap-2 rounded border border-white/15 bg-black/40 px-2 py-1.5">
+    <li className="flex items-center gap-2 rounded-xl border-2 border-ink bg-panel px-2 py-1.5">
       <span
         aria-hidden="true"
-        className="inline-block size-3 shrink-0 rounded-sm border border-black"
+        className="inline-block size-3 shrink-0 rounded-full border-2 border-ink"
         style={{ background: racer.colors.body }}
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold normal-case">
           {player.name}
-          {isMe && <span className="text-white/60"> (you)</span>}
+          {isMe && <span className="text-muted"> (you)</span>}
         </span>
-        <span className="block text-[0.8em] text-white/60">
+        <span className="block text-[0.8em] text-muted">
           {racer.name} #{racer.number}
-          {player.isHost && <span className="text-yellow-300"> · Host</span>}
+          {player.isHost && <span className="text-primary"> · Host</span>}
         </span>
       </span>
       {!player.connected ? (
-        <span className="text-[0.8em] text-red-300">Offline</span>
+        <span className="text-[0.8em] text-stop">Offline</span>
       ) : player.isHost ? null : (
-        <span className={`text-[0.8em] font-bold ${player.ready ? 'text-green-400' : 'text-white/50'}`}>
+        <span className={`text-[0.8em] font-bold ${player.ready ? 'text-go' : 'text-muted'}`}>
           {player.ready ? 'Ready' : 'Not ready'}
         </span>
       )}
@@ -34,9 +35,9 @@ function PlayerRow({ player, isMe, canKick, onKick }) {
           type="button"
           onClick={onKick}
           aria-label={`Remove ${player.name}`}
-          className="grid size-8 shrink-0 place-items-center rounded border border-white/30 text-red-300 hover:border-red-300 focus-visible:outline-2 focus-visible:outline-yellow-300"
+          className="icon-button text-stop"
         >
-          <span aria-hidden="true">✕</span>
+          <CloseIcon />
         </button>
       )}
     </li>
@@ -76,16 +77,16 @@ export function Lobby({ mp, onGarage }) {
   return (
     <section
       aria-labelledby="lobby-title"
-      className="overlay-panel absolute inset-0 flex flex-col gap-2 overflow-y-auto bg-black/85 p-3 font-mono text-[clamp(10px,5cqw,14px)] text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col gap-2 overflow-y-auto bg-page/92 p-3 text-[clamp(10px,5cqw,14px)] text-white uppercase motion-safe:animate-panel-in"
     >
-      <h2 id="lobby-title" className="text-center text-lg font-bold tracking-widest text-yellow-300">
+      <h2 id="lobby-title" className="screen-title text-center text-[clamp(1.1rem,8cqw,1.6rem)] leading-none">
         Lobby
       </h2>
       <ConnectionBadge connection={mp.connection} />
 
-      <div className="flex flex-col items-center gap-1 rounded border-2 border-yellow-300/60 p-2">
-        <span className="text-xs tracking-widest text-white/70">Room code</span>
-        <span className="text-2xl font-bold tracking-[0.3em] text-yellow-300 tabular-nums" aria-label={`Room code ${room.code.split('').join(' ')}`}>
+      <div className="flex flex-col items-center gap-1 panel-card border-primary p-2">
+        <span className="text-xs tracking-widest text-muted">Room code</span>
+        <span className="font-display text-3xl tracking-[0.2em] text-primary tabular-nums" aria-label={`Room code ${room.code.split('').join(' ')}`}>
           {room.code}
         </span>
         <div className="flex gap-2">
@@ -100,7 +101,7 @@ export function Lobby({ mp, onGarage }) {
         </div>
       </div>
 
-      <h3 className="text-xs tracking-widest text-white/70">
+      <h3 className="text-xs tracking-widest text-muted">
         Players {room.players.length}/{room.maxPlayers}
       </h3>
       <ul className="flex flex-col gap-1.5">
@@ -121,7 +122,7 @@ export function Lobby({ mp, onGarage }) {
             <button type="button" onClick={mp.startRace} disabled={!room.canStart || mp.busy} className="menu-button disabled:opacity-50">
               Start race
             </button>
-            {startHint && <p className="text-center text-xs normal-case text-white/70">{startHint}</p>}
+            {startHint && <p className="text-center text-xs normal-case text-muted">{startHint}</p>}
           </>
         ) : (
           <button

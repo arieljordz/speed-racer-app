@@ -49,9 +49,9 @@ export function MultiplayerMenu({ mp, racer, signedInName, initialCode = '', onB
         <ConnectionBadge connection={mp.connection} />
 
         <label className="flex flex-col gap-1 text-xs tracking-widest">
-          <span className="text-white/70">Your name</span>
+          <span className="text-muted">Your name</span>
           {signedInName ? (
-            <span className="font-bold normal-case text-yellow-300">{signedInName}</span>
+            <span className="font-bold normal-case text-primary">{signedInName}</span>
           ) : (
             <input
               value={name}
@@ -65,8 +65,9 @@ export function MultiplayerMenu({ mp, racer, signedInName, initialCode = '', onB
         </label>
 
         <p className="text-xs tracking-widest">
-          <span className="text-white/70">Car </span>
-          <span className="font-bold" style={{ color: racer.colors.body }}>
+          <span className="text-muted">Car </span>
+          <span className="inline-flex items-center gap-1.5 font-bold">
+            <span aria-hidden="true" className="size-3 rounded-full border-2 border-ink" style={{ background: racer.colors.body }} />
             {racer.name} #{racer.number}
           </span>
         </p>
@@ -89,7 +90,7 @@ export function MultiplayerMenu({ mp, racer, signedInName, initialCode = '', onB
         </button>
 
         <form onSubmit={onJoin} className="flex flex-col gap-1">
-          <label htmlFor="mp-room-code" className="text-xs tracking-widest text-white/70">
+          <label htmlFor="mp-room-code" className="text-xs tracking-widest text-muted">
             Room code
           </label>
           <div className="flex gap-2">
@@ -111,7 +112,7 @@ export function MultiplayerMenu({ mp, racer, signedInName, initialCode = '', onB
         </form>
 
         {error && (
-          <p role="alert" className="text-xs normal-case text-red-300">
+          <p role="alert" className="text-xs normal-case text-stop">
             {error}
           </p>
         )}

@@ -357,7 +357,7 @@ export class MultiplayerEngine {
   drawRivals(ctx, myDistance) {
     const race = this.race
     ctx.save()
-    ctx.font = 'bold 6px ui-monospace, Menlo, Consolas, monospace'
+    ctx.font = 'bold 6px Rubik, system-ui, sans-serif'
     ctx.textAlign = 'center'
     ctx.lineJoin = 'round'
     for (const rival of race.rivals.values()) {

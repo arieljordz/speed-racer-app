@@ -8,9 +8,9 @@ export function Matchmaking({ mp, serverNow }) {
   return (
     <section
       aria-labelledby="mm-title"
-      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-black/80 p-4 text-center font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-page/92 p-4 text-center text-white uppercase motion-safe:animate-panel-in"
     >
-      <h2 id="mm-title" className="text-lg font-bold tracking-widest text-yellow-300">
+      <h2 id="mm-title" className="screen-title text-[clamp(1.1rem,8cqw,1.6rem)] leading-none">
         {matchFound ? 'Race found!' : 'Finding racers'}
       </h2>
       <ConnectionBadge connection={mp.connection} />
@@ -22,7 +22,7 @@ export function Matchmaking({ mp, serverNow }) {
       {!matchFound && <span aria-hidden="true" className="text-2xl motion-safe:animate-pulse">· · ·</span>}
       <ul className="flex w-full max-w-56 flex-col gap-1 text-xs normal-case">
         {room.players.map((p) => (
-          <li key={p.id} className="truncate rounded bg-white/10 px-2 py-1">
+          <li key={p.id} className="truncate rounded-lg border-2 border-ink bg-panel px-2 py-1.5">
             {p.name}
             {p.id === mp.you?.id && ' (you)'}
           </li>

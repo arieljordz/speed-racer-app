@@ -1,68 +1,99 @@
 import { getRacer } from '../../game/config/racers.js'
+import { Speedometer } from '../GameHUD.jsx'
+import { CloseIcon, FlagIcon } from '../icons.jsx'
 import { formatRaceTime, ordinal } from './format.js'
 import { useServerCountdown } from './useServerCountdown.js'
 
 /**
- * In-race HUD: position, timer, progress to the finish, and the live
- * leaderboard from the server. Values arrive throttled (engine HUD at
- * 10 Hz, leaderboard at 4 Hz), never per frame.
+ * In-race HUD: big position top-left, timer and leave top-right, a track
+ * bar with a dot for each racer, and the speedometer bottom-left. Values
+ * arrive throttled (engine HUD at 10 Hz, leaderboard at 4 Hz), never per
+ * frame.
  */
 export function RaceHUD({ hud, standings, youId, connectionStatus, onLeave }) {
   const myStanding = standings.find((s) => s.id === youId)
   const place = hud.finished ? myStanding?.place : hud.place
-  const progress = hud.total ? Math.min(1, hud.distance / hud.total) : 0
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 p-2 font-mono text-[clamp(9px,5cqw,13px)] leading-tight whitespace-nowrap text-white uppercase [text-shadow:1px_1px_0_#000]">
-      <div className="flex items-start justify-between gap-2">
-        <dl className="grid grid-cols-[auto_auto] gap-x-2 rounded bg-black/55 px-2 py-1">
-          <dt className="text-white/70">Pos</dt>
-          <dd className="text-right font-bold text-yellow-300 tabular-nums">
-            {place ? `${ordinal(place)}/${hud.racers}` : '--'}
-          </dd>
-          <dt className="text-white/70">Time</dt>
-          <dd className="text-right tabular-nums">{formatRaceTime(hud.finished ? hud.finishTime : hud.elapsed)}</dd>
-          <dt className="text-white/70">Speed</dt>
-          <dd className="text-right tabular-nums">{hud.speed} km/h</dd>
-        </dl>
-        <ol aria-label="Live standings" className="flex max-w-[45%] flex-col gap-px rounded bg-black/55 px-2 py-1">
-          {standings.map((s) => (
-            <li key={s.id} className={`flex gap-1 ${s.id === youId ? 'text-yellow-300' : ''} ${s.status === 'left' ? 'opacity-40' : ''}`}>
-              <span className="tabular-nums">{s.place}.</span>
-              <span aria-hidden="true" className="mt-[0.2em] inline-block size-[0.7em] shrink-0 rounded-sm" style={{ background: getRacer(s.racerId).colors.body }} />
-              <span className="truncate normal-case">{s.name}</span>
-              {s.status === 'finished' && <span aria-label="finished">🏁</span>}
-            </li>
-          ))}
-        </ol>
+    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 leading-none whitespace-nowrap text-white select-none">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="hud-chip flex items-baseline gap-1 px-2.5 py-1.5" role="group" aria-label="Position">
+            <span className="font-display text-[clamp(18px,12cqw,36px)] text-primary">{place ? ordinal(place) : '--'}</span>
+            <span className="font-display text-[clamp(10px,5.5cqw,16px)] text-muted">/{hud.racers}</span>
+          </div>
+          <div className="flex items-start gap-1.5">
+            <div className="hud-chip flex flex-col items-end gap-1 px-2 py-1.5" role="group" aria-label="Race time">
+              <span className="text-[clamp(7px,3.5cqw,11px)] font-bold tracking-wider text-muted uppercase">Time</span>
+              <span className="font-display text-[clamp(11px,6cqw,18px)] tabular-nums">
+                {formatRaceTime(hud.finished ? hud.finishTime : hud.elapsed)}
+              </span>
+            </div>
+            <button type="button" onClick={onLeave} aria-label="Leave race" className="icon-button pointer-events-auto">
+              <CloseIcon />
+            </button>
+          </div>
+        </div>
+        <TrackBar hud={hud} standings={standings} youId={youId} />
+        {connectionStatus !== 'connected' && (
+          <span role="status" className="self-center rounded-lg border-2 border-ink bg-stop px-2 py-1 text-xs font-bold text-ink motion-safe:animate-pulse">
+            Reconnecting…
+          </span>
+        )}
       </div>
+      <div className="flex items-end">
+        <Speedometer speed={hud.speed} />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Progress to the finish with a dot per racer. Your own dot uses the local
+ * HUD distance (smooth); rivals use the server's standings. Screen readers
+ * get the standings as a list instead.
+ */
+function TrackBar({ hud, standings, youId }) {
+  const total = hud.total || 1
+  const position = (meters) => `${Math.min(1, Math.max(0, meters / total)) * 100}%`
+  const rivals = standings.filter((s) => s.id !== youId && s.status !== 'left')
+  return (
+    <div className="flex items-center gap-1.5">
       <div
         role="progressbar"
         aria-label="Distance to finish"
         aria-valuemin={0}
         aria-valuemax={hud.total}
         aria-valuenow={hud.distance}
-        className="h-1.5 overflow-hidden rounded bg-black/55"
+        aria-valuetext={`${hud.distance} of ${hud.total} meters`}
+        className="relative h-3 flex-1 rounded-full border-2 border-ink/80 bg-panel/80"
       >
-        <div className="h-full bg-yellow-300" style={{ width: `${progress * 100}%` }} />
+        <div className="h-full rounded-full bg-primary/60" style={{ width: position(hud.distance) }} />
+        {rivals.map((s) => (
+          <span
+            key={s.id}
+            aria-hidden="true"
+            className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink"
+            style={{ left: position(s.status === 'finished' ? total : s.distance), background: getRacer(s.racerId).colors.body }}
+          />
+        ))}
+        {/* Drawn last, and larger, so your own dot is always on top. */}
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-primary"
+          style={{ left: position(hud.distance) }}
+        />
       </div>
-      <div className="flex items-center justify-between">
-        <span className="tabular-nums text-white/80">
-          {hud.distance}/{hud.total} m
-        </span>
-        {connectionStatus !== 'connected' && (
-          <span role="status" className="rounded bg-red-600/80 px-1.5 motion-safe:animate-pulse">
-            Reconnecting…
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onLeave}
-          aria-label="Leave race"
-          className="pointer-events-auto grid size-10 place-items-center rounded bg-black/55 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
-        >
-          <span aria-hidden="true">✕</span>
-        </button>
-      </div>
+      <FlagIcon className="size-4 shrink-0 text-white" />
+      <ol aria-label="Live standings" className="sr-only">
+        {standings.map((s) => (
+          <li key={s.id}>
+            {s.place}. {s.name}
+            {s.id === youId && ' (you)'}
+            {s.status === 'finished' && ', finished'}
+            {s.status === 'left' && ', left'}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
@@ -78,7 +109,7 @@ export function RaceCountdown({ startAt, serverNow }) {
         key={text}
         role="status"
         aria-live="assertive"
-        className="font-mono text-[clamp(2.5rem,30cqw,5rem)] font-bold text-yellow-300 [text-shadow:4px_4px_0_#b4232a] motion-safe:animate-[countdown-pop_450ms_ease-out]"
+        className="screen-title text-[clamp(3rem,32cqw,6rem)] leading-none motion-safe:animate-[countdown-pop_450ms_ease-out]"
       >
         {text}
       </p>

@@ -13,9 +13,9 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
   return (
     <section
       aria-labelledby="results-title"
-      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-black/80 p-3 font-mono text-white uppercase"
+      className="overlay-panel absolute inset-0 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-page/92 p-3 text-white uppercase motion-safe:animate-panel-in"
     >
-      <h2 id="results-title" className="text-2xl font-bold tracking-widest text-yellow-300 [text-shadow:2px_2px_0_#b4232a]">
+      <h2 id="results-title" className="screen-title text-[clamp(1.5rem,12cqw,2.5rem)] leading-none">
         {won ? 'You win!' : 'Results'}
       </h2>
       {mine && (
@@ -23,11 +23,11 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
           {mine.status === 'finished' ? `${ordinal(mine.place)} place · ${formatRaceTime(mine.finishTime)}` : 'Did not finish'}
         </p>
       )}
-      {!results.winner && <p className="text-xs normal-case text-white/70">Nobody reached the finish line.</p>}
+      {!results.winner && <p className="text-xs normal-case text-muted">Nobody reached the finish line.</p>}
 
-      <table className="w-full max-w-72 border-separate border-spacing-y-1 text-[clamp(10px,4.5cqw,13px)]">
+      <table className="w-full max-w-72 border-separate border-spacing-y-1.5 text-[clamp(11px,4.5cqw,14px)] [&_tbody_td]:bg-panel [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td:first-child]:rounded-l-xl [&_tbody_td:last-child]:rounded-r-xl [&_th]:px-2">
         <caption className="sr-only">Final rankings</caption>
-        <thead className="text-white/60">
+        <thead className="text-muted">
           <tr>
             <th scope="col" className="text-left font-normal">#</th>
             <th scope="col" className="text-left font-normal">Racer</th>
@@ -40,12 +40,12 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
         </thead>
         <tbody>
           {results.rankings.map((r) => (
-            <tr key={r.id} className={r.id === youId ? 'text-yellow-300' : ''}>
-              <td className="tabular-nums">{r.place}</td>
+            <tr key={r.id} className={r.id === youId ? 'text-primary' : ''}>
+              <td className="font-display tabular-nums">{r.place}</td>
               <td className="max-w-28 truncate normal-case">
                 <span
                   aria-hidden="true"
-                  className="mr-1 inline-block size-[0.7em] rounded-sm"
+                  className="mr-1.5 inline-block size-[0.75em] rounded-full border border-ink"
                   style={{ background: getRacer(r.racerId).colors.body }}
                 />
                 {r.name}
@@ -58,7 +58,7 @@ export function RaceResults({ results, youId, onRaceAgain, onLobby, onMenu }) {
       </table>
 
       {mine && (
-        <p className="text-xs tracking-widest text-white/70">
+        <p className="text-xs tracking-widest text-muted">
           {mine.distance} m · {mine.carsPassed} cars passed · race {formatRaceTime(results.duration)}
         </p>
       )}

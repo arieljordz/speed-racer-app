@@ -166,11 +166,11 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
           </>
         )}
         {overlay}
-        <ul aria-live="polite" className="pointer-events-none absolute inset-x-2 top-[38%] flex flex-col items-center gap-1 font-mono text-xs">
+        <ul aria-live="polite" className="pointer-events-none absolute inset-x-2 top-[38%] flex flex-col items-center gap-1 text-xs">
           {mp.notices.map((n) => (
             <li
               key={n.id}
-              className={`max-w-full truncate rounded px-2 py-1 ${n.tone === 'error' ? 'bg-red-700/90' : 'bg-black/75'} text-white`}
+              className={`max-w-full truncate rounded-lg border-2 border-ink px-2 py-1 font-bold ${n.tone === 'error' ? 'bg-stop text-ink' : 'bg-panel/90 text-white'}`}
             >
               {n.text}
             </li>

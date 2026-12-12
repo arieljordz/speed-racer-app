@@ -6,10 +6,10 @@ const LABELS = {
 }
 
 const DOT = {
-  connecting: 'bg-yellow-300 motion-safe:animate-pulse',
-  connected: 'bg-green-400',
-  reconnecting: 'bg-yellow-300 motion-safe:animate-pulse',
-  error: 'bg-red-500',
+  connecting: 'bg-primary motion-safe:animate-pulse',
+  connected: 'bg-go',
+  reconnecting: 'bg-primary motion-safe:animate-pulse',
+  error: 'bg-stop',
 }
 
 /** Small status line for the connection to the race server. */
@@ -18,7 +18,7 @@ export function ConnectionBadge({ connection }) {
     <p role="status" aria-live="polite" className="flex items-center gap-2 text-xs tracking-widest">
       <span aria-hidden="true" className={`inline-block size-2.5 rounded-full ${DOT[connection.status]}`} />
       <span>{LABELS[connection.status]}</span>
-      {connection.message && <span className="normal-case text-white/70">{connection.message}</span>}
+      {connection.message && <span className="normal-case text-muted">{connection.message}</span>}
     </p>
   )
 }
