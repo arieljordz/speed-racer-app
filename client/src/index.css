@@ -122,3 +122,28 @@ body {
     opacity: 0;
   }
 }
+
+/* Multiplayer countdown: each number pops in. Reduced motion: no animation. */
+@keyframes countdown-pop {
+  from {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+/* Text fields in multiplayer menus. */
+.mp-input {
+  min-height: 2.75rem;
+  border-radius: 0.25rem;
+  border: 2px solid rgb(255 255 255 / 0.4);
+  background: rgb(0 0 0 / 0.5);
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  font-weight: 700;
+  color: white;
+}
+
+.mp-input:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}

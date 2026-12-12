@@ -384,6 +384,37 @@ Security requirements:
   saved and synced (`Player.selectedCar`), so never rename or reuse one.
 - Do not add authentication to the MVP unless requested.
 
+### Multiplayer
+
+Real-time races (up to 4 players) over Socket.IO on the API's port.
+Optional like every online feature: shown only when `VITE_API_URL` is
+set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
+
+- **Shared simulation.** `server/src/race/raceSim.js` and
+  `client/src/game/multiplayer/raceSim.js` are the same file, byte for
+  byte (`server/test/raceSim.test.js` checks). Edit one and copy it over
+  the other. It must stay deterministic: no `Math.random`, clocks or
+  trigonometry; traffic comes from a seeded PRNG. Its `RACE_RULES` mirror
+  `gameConfig.js` (checked by `client/src/game/multiplayer/multiplayer.test.js`).
+- **Server authority.** Clients send only lane changes
+  (`{ seq, tick, dir }`). `RaceSession` runs every racer, applies late
+  inputs by rewinding up to `maxRewindTicks`, and alone decides crashes,
+  finishes and rankings. Never accept positions, times or results from a
+  client. The client predicts its own car with the same code and
+  re-syncs from `player_state_sync`.
+- **Race rules.** Sprint to `raceDistance` (1500 m); a crash stalls the
+  car instead of ending the race. Rivals are ghosts (no car-to-car
+  collisions) drawn offset by distance × `relativeSpeed`.
+- **State.** Rooms, matchmaking and races live in server memory (single
+  instance); finished races go to the `Race` collection and signed-in
+  players' `Player.multiplayer` stats. Never store per-tick positions.
+- **Identity.** A random per-tab player token (session storage) maps to a
+  public id; only the public id is ever sent to other players. It is how
+  reconnection restores the room and race.
+- Event names and payloads are in `server/src/realtime/MultiplayerServer.js`
+  (validated with zod in `realtime/schemas.js`); every action is
+  rate-limited per player.
+
 For guest mode, store settings and best score in `localStorage` under a
 versioned key (for example `retro-racing:v1`). Handle missing, invalid,
 or outdated stored data safely, and fall back to defaults when storage
@@ -516,6 +547,10 @@ API) and `api-memory` (the API with an in-memory database).
 
 The service worker is only active in the production build, so test PWA
 and offline behavior with `npm run build` then `npm run preview`.
+
+To try multiplayer locally, start `api-memory` and `client-online`,
+then open the game in two tabs (each tab is its own player). Set
+`MP_MIN_PLAYERS=1` in `server/.env` to race alone.
 
 Playwright runs every test on five device profiles (desktop, phone
 portrait and landscape, small phone, tablet). Stop any server already on

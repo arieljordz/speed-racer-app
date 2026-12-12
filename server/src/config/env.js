@@ -3,6 +3,12 @@
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me-0123456789'
 
+/** An integer setting within [min, max], or the fallback when unset or invalid. */
+function intFrom(value, fallback, min, max) {
+  const n = Number(value)
+  return value !== undefined && value !== '' && Number.isInteger(n) && n >= min && n <= max ? n : fallback
+}
+
 export function loadConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV ?? 'development'
   const isProduction = nodeEnv === 'production'
@@ -43,6 +49,24 @@ export function loadConfig(env = process.env) {
     // Number of reverse proxies in front of the app (Render uses one), so
     // rate limiting sees the real client IP.
     trustProxy: Number(env.TRUST_PROXY ?? (isProduction ? 1 : 0)),
+    multiplayer: {
+      maxPlayers: 4,
+      // Players needed to start a race (private rooms and matchmaking).
+      minPlayers: intFrom(env.MP_MIN_PLAYERS, 2, 1, 4),
+      countdownMs: 3000,
+      // Public matchmaking: give up after matchTimeoutMs alone; once enough
+      // players are found, wait matchFillMs for more before starting.
+      matchTimeoutMs: intFrom(env.MP_MATCH_TIMEOUT_MS, 60_000, 1000, 600_000),
+      matchFillMs: intFrom(env.MP_MATCH_FILL_MS, 5000, 0, 60_000),
+      // A player who drops out of a lobby keeps their place this long.
+      reconnectGraceMs: intFrom(env.MP_RECONNECT_GRACE_MS, 30_000, 1000, 600_000),
+      // After the winner finishes, others have this long to cross the line.
+      finishWindowMs: intFrom(env.MP_FINISH_WINDOW_MS, 20_000, 0, 120_000),
+      // Hard limit on race length.
+      maxRaceMs: 4 * 60 * 1000,
+      // Server sends positions this often.
+      snapshotMs: 50,
+    },
     rateLimits: {
       auth: { windowMs: 15 * 60 * 1000, limit: Number(env.RATE_LIMIT_AUTH ?? 20) },
       scores: { windowMs: 60 * 1000, limit: Number(env.RATE_LIMIT_SCORES ?? 30) },

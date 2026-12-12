@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from 'react'
+import { GameCanvas } from '../components/GameCanvas.jsx'
+import { Garage } from '../components/Garage.jsx'
+import { MobileControls } from '../components/MobileControls.jsx'
+import { Lobby } from '../components/multiplayer/Lobby.jsx'
+import { Matchmaking } from '../components/multiplayer/Matchmaking.jsx'
+import { MultiplayerMenu } from '../components/multiplayer/MultiplayerMenu.jsx'
+import { RaceCountdown, RaceHUD } from '../components/multiplayer/RaceHUD.jsx'
+import { RaceResults } from '../components/multiplayer/RaceResults.jsx'
+import { MP_EVENT, MultiplayerEngine } from '../game/multiplayer/MultiplayerEngine.js'
+import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
+import { useAccount } from '../hooks/useAccount.js'
+import { useMultiplayer } from '../hooks/useMultiplayer.js'
+import { useRacer } from '../hooks/useRacer.js'
+import { useSettings } from '../hooks/useSettings.js'
+import { api } from '../services/api.js'
+import { AudioService } from '../services/audio.js'
+import { MultiplayerClient, loadIdentity } from '../services/multiplayerClient.js'
+
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
+const EMPTY_HUD = { distance: 0, total: 0, speed: 0, elapsed: 0, crashes: 0, finished: false, finishTime: null, place: null, racers: 0 }
+
+/**
+ * Online multiplayer: menu, lobby, matchmaking, race and results. The race
+ * itself is drawn by MultiplayerEngine on the same canvas component as
+ * Classic mode, with the same controls.
+ */
+export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
+  const account = useAccount(api)
+  const { racer, chooseRacer } = useRacer({ api, account })
+  const [client] = useState(
+    () =>
+      new MultiplayerClient({
+        url: apiUrl,
+        identity: loadIdentity(),
+        authToken: account.session?.token,
+        racerId: racer.id,
+      }),
+  )
+  const [engine] = useState(
+    () =>
+      new MultiplayerEngine({
+        serverNow: () => client.serverNow(),
+        sendInput: (input) => client.send('player_input', input),
+      }),
+  )
+  const serverNow = useCallback(() => client.serverNow(), [client])
+  const [audio] = useState(() => new AudioService())
+  const [settings] = useSettings()
+  const [hud, setHud] = useState(EMPTY_HUD)
+  const [garageOpen, setGarageOpen] = useState(false)
+  const isTouch = useIsTouchDevice()
+  const reducedMotion = usePrefersReducedMotion()
+  const mp = useMultiplayer({ client, engine })
+
+  useEffect(() => {
+    engine.setReducedMotion(reducedMotion)
+  }, [engine, reducedMotion])
+
+  useEffect(() => {
+    audio.setSfxEnabled(settings.sound)
+    audio.setMusicEnabled(settings.music)
+  }, [audio, settings.sound, settings.music])
+
+  useEffect(() => {
+    engine.setHandlers({
+      onHud: setHud,
+      onEvent: (type) => {
+        if (type === MP_EVENT.crash) {
+          audio.play('crash')
+          if (settings.vibration && canVibrate) navigator.vibrate(150)
+        } else if (type === MP_EVENT.finish) {
+          audio.play('newBest')
+        } else {
+          audio.play(type)
+        }
+      },
+    })
+  }, [engine, audio, settings.vibration])
+
+  // Keyboard and audio unlock, cleaned up on leaving the page.
+  useEffect(() => {
+    const detach = engine.input.attachKeyboard(window)
+    const unlock = () => audio.unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      detach()
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      audio.stopMusic()
+      engine.destroy()
+    }
+  }, [engine, audio])
+
+  const racing = Boolean(mp.race)
+  useEffect(() => {
+    if (mp.race?.status === 'racing' && settings.music) audio.startMusic()
+    else audio.stopMusic()
+  }, [audio, mp.race?.status, settings.music])
+
+  // Keep the server's copy of our car choice current.
+  const pickRacer = (id) => {
+    chooseRacer(id)
+    setGarageOpen(false)
+    mp.selectCar(id)
+  }
+
+  const exit = async () => {
+    if (mp.room) await mp.leaveRoom()
+    onExit()
+  }
+
+  const leaveRace = () => {
+    if (window.confirm('Leave the race? You will be ranked last.')) mp.leaveRoom()
+  }
+
+  let overlay = null
+  if (mp.results) {
+    overlay = (
+      <RaceResults
+        results={mp.results}
+        youId={mp.you?.id}
+        onRaceAgain={() => (mp.results.roomClosed ? (mp.closeResults(), mp.findMatch(racer.id)) : mp.rematch())}
+        onLobby={mp.closeResults}
+        onMenu={async () => {
+          mp.closeResults()
+          if (mp.room) await mp.leaveRoom()
+        }}
+      />
+    )
+  } else if (racing) {
+    overlay = null
+  } else if (garageOpen) {
+    overlay = <Garage selectedId={racer.id} onSelect={pickRacer} onBack={() => setGarageOpen(false)} />
+  } else if (mp.room?.isPublic) {
+    overlay = <Matchmaking mp={mp} serverNow={serverNow} />
+  } else if (mp.room) {
+    overlay = <Lobby mp={mp} onGarage={() => setGarageOpen(true)} />
+  } else {
+    overlay = (
+      <MultiplayerMenu
+        mp={mp}
+        racer={racer}
+        signedInName={account.user?.username}
+        initialCode={initialCode}
+        onBack={exit}
+      />
+    )
+  }
+
+  return (
+    <main className="game-layout" data-touch={isTouch ? '' : undefined}>
+      <GameCanvas engine={engine}>
+        {racing && (
+          <>
+            <RaceHUD
+              hud={hud}
+              standings={mp.standings}
+              youId={mp.you?.id}
+              connectionStatus={mp.connection.status}
+              onLeave={leaveRace}
+            />
+            <RaceCountdown startAt={mp.race.startAt} serverNow={serverNow} />
+          </>
+        )}
+        {overlay}
+        <ul aria-live="polite" className="pointer-events-none absolute inset-x-2 top-[38%] flex flex-col items-center gap-1 font-mono text-xs">
+          {mp.notices.map((n) => (
+            <li
+              key={n.id}
+              className={`max-w-full truncate rounded px-2 py-1 ${n.tone === 'error' ? 'bg-red-700/90' : 'bg-black/75'} text-white`}
+            >
+              {n.text}
+            </li>
+          ))}
+        </ul>
+      </GameCanvas>
+      {isTouch && <MobileControls input={engine.input} />}
+    </main>
+  )
+}

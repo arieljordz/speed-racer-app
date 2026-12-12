@@ -52,6 +52,32 @@ The game never needs the network. When the client is built with
   This stops edited numbers, not a modified game client.
 - Guest scores stay on the device only.
 
+## Multiplayer (online)
+
+With `VITE_API_URL` set, the menu also offers **Multiplayer**: real-time
+races for up to 4 players, as guests or signed in.
+
+- **Find race**: public matchmaking. Once enough racers are found
+  (`MP_MIN_PLAYERS`, default 2), the race starts after a few seconds;
+  alone for a minute, the search times out.
+- **Create private room**: get a 6-character code to copy or share (the
+  share link opens the join screen). The creator is the host: they can
+  remove players and start once everyone is ready.
+- **Join**: enter a code. Full rooms and rooms already racing say so.
+
+Everyone races the same course (same traffic) to a finish line at 1500 m.
+A crash costs time instead of ending the race. Rivals appear as
+labelled ghost cars that never collide with you; ones far ahead or behind
+show as markers at the screen edge. Controls are the same as Classic.
+
+The server is authoritative: clients send only lane changes, and the
+server runs every car's simulation, so positions, crashes, finish times
+and rankings are its own. Your own car is predicted locally with the same
+code, so steering is instant. Dropping out (tunnel, app switch, reload)
+keeps your car racing; reconnecting puts you back in the same race or
+lobby. Finished races are saved to MongoDB, and signed-in players get
+win and best-time stats.
+
 ## Run it
 
 Requires Node.js 22 or later (24 LTS recommended).
@@ -108,12 +134,15 @@ sign-up, score and read endpoints, and JWT bearer tokens.
 | Keep moving | Hold the key          | Hold the button           |
 | Pause       | Space or Esc          | Pause button (top right)  |
 
+Online races cannot be paused; the ✕ button leaves the race.
+
 ## Project layout
 
 - `client/`: React + Vite + Tailwind front end. The game engine lives in
   `client/src/game/` and does not depend on React.
 - `server/`: Express + MongoDB (Mongoose) API for accounts, player stats
-  and the global leaderboard.
+  and the global leaderboard, plus Socket.IO multiplayer
+  (`server/src/realtime/`, `server/src/race/`).
 
 See [CLAUDE.md](CLAUDE.md) for the full specification, architecture rules
 and roadmap.

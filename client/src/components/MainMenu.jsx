@@ -1,4 +1,8 @@
-export function MainMenu({ bestScore, racer, onStart, onGarage, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
+// On short screens (landscape phones) the secondary buttons sit in two
+// columns so the whole menu fits; they keep their full touch height.
+const SECONDARY = 'menu-button-secondary [@media(max-height:420px)]:min-w-0 [@media(max-height:420px)]:px-1 [@media(max-height:420px)]:text-xs [@media(max-height:420px)]:tracking-normal'
+
+export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
   return (
     <section
       aria-labelledby="main-menu-title"
@@ -32,24 +36,32 @@ export function MainMenu({ bestScore, racer, onStart, onGarage, onHowToPlay, onH
         </p>
       )}
       {/* Tighter spacing on short (landscape phone) screens keeps every button visible. */}
-      <nav aria-label="Main menu" className="flex flex-col items-stretch gap-2 [@media(max-height:420px)]:gap-1">
-        <button type="button" autoFocus onClick={onStart} className="menu-button motion-safe:animate-pulse">
+      <nav
+        aria-label="Main menu"
+        className="flex flex-col items-stretch gap-2 [@media(max-height:420px)]:grid [@media(max-height:420px)]:grid-cols-2 [@media(max-height:420px)]:gap-1"
+      >
+        <button type="button" autoFocus onClick={onStart} className="menu-button motion-safe:animate-pulse [@media(max-height:420px)]:col-span-2">
           Start
         </button>
-        <button type="button" onClick={onGarage} className="menu-button-secondary">
+        {onMultiplayer && (
+          <button type="button" onClick={onMultiplayer} className={SECONDARY}>
+            Multiplayer
+          </button>
+        )}
+        <button type="button" onClick={onGarage} className={SECONDARY}>
           Garage
         </button>
-        <button type="button" onClick={onHowToPlay} className="menu-button-secondary">
+        <button type="button" onClick={onHowToPlay} className={SECONDARY}>
           How to play
         </button>
-        <button type="button" onClick={onHighScores} className="menu-button-secondary">
+        <button type="button" onClick={onHighScores} className={SECONDARY}>
           High scores
         </button>
-        <button type="button" onClick={onSettings} className="menu-button-secondary">
+        <button type="button" onClick={onSettings} className={SECONDARY}>
           Settings
         </button>
         {onAccount && (
-          <button type="button" onClick={onAccount} className="menu-button-secondary">
+          <button type="button" onClick={onAccount} className={SECONDARY}>
             {username ? 'Account' : 'Sign in'}
           </button>
         )}

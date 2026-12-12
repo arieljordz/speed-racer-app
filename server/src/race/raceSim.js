@@ -1,0 +1,360 @@
+// Multiplayer race simulation.
+//
+// This file is shared byte for byte by the client
+// (client/src/game/multiplayer/raceSim.js, which predicts the local car so
+// controls respond instantly) and the server (server/src/race/raceSim.js,
+// which decides the official result). server/test/raceSim.test.js fails if
+// the two copies differ, and client tests check RACE_RULES against
+// gameConfig.js. Edit one, then copy it over the other.
+//
+// It is fully deterministic: the same seed and the same lane inputs at the
+// same ticks give the same race on any machine. So: no Math.random, no
+// clocks, no trigonometry; traffic comes from a seeded PRNG.
+//
+// It plays like Classic mode (three lanes, a ~100 ms lane slide, the same
+// difficulty ramp and fair traffic rules) with two differences for racing:
+// - The race ends at a finish line (raceDistance meters).
+// - A crash does not end the race: the car stalls briefly, then recovers,
+//   with a short period where it cannot crash again.
+//
+// Traffic depends only on distance (gaps use the course speed for the
+// distance reached, not the car's actual speed), so every racer with the
+// same seed meets exactly the same traffic.
+
+export const RACE_RULES = Object.freeze({
+  // Fixed simulation step (seconds).
+  step: 1 / 60,
+  worldHeight: 320,
+  // Road: matches ROAD in gameConfig.js.
+  roadLeft: 30,
+  laneWidth: 40,
+  laneCount: 3,
+  // Player car: matches PLAYER.
+  playerWidth: 20,
+  playerHeight: 32,
+  playerBottomMargin: 24,
+  startLane: 1,
+  laneChangeDuration: 0.1,
+  playerInsetX: 2,
+  playerInsetY: 3,
+  // Traffic: matches ENEMY.
+  enemyWidth: 20,
+  enemyHeight: 32,
+  enemyInsetX: 2,
+  enemyInsetY: 3,
+  relativeSpeed: 0.6,
+  minRowGap: 92,
+  firstRowGap: 120,
+  enemyColorCount: 6,
+  enemyModelCount: 3,
+  // Difficulty: matches DIFFICULTY.
+  startSpeed: 140,
+  maxSpeed: 320,
+  rampDistance: 4000,
+  startGapTime: 1.3,
+  minGapTime: 0.65,
+  gapJitter: 0.5,
+  doubleFromDistance: 150,
+  maxDoubleChance: 0.35,
+  // Matches SCORE.unitsPerMeter.
+  unitsPerMeter: 8,
+  // Race only.
+  raceDistance: 1500, // meters to the finish line (about 70 s clean)
+  stunTime: 0.6, // seconds stalled after a crash
+  stunSpeed: 40, // road speed while stalled
+  recoverAccel: 110, // units/s^2 back up to course speed
+  ghostTime: 2, // seconds after a crash in which the car cannot crash again
+  // How far back the server will replay a late input (ticks). Larger is
+  // kinder to slow connections; smaller leaves less room to react late.
+  maxRewindTicks: 18,
+})
+
+const R = RACE_RULES
+
+export const FINISH_UNITS = R.raceDistance * R.unitsPerMeter
+export const PLAYER_Y = R.worldHeight - R.playerBottomMargin - R.playerHeight
+
+/** X coordinate of the centre of a lane (0-based). */
+export function laneX(lane) {
+  return R.roadLeft + R.laneWidth * (lane + 0.5)
+}
+
+/** Road speed and traffic settings for a distance (meters). Like DifficultyManager. */
+const course = { speed: 0, gapTime: 0, doubleChance: 0 }
+export function courseAt(meters) {
+  const progress = clamp01(meters / R.rampDistance)
+  course.speed = R.startSpeed + (R.maxSpeed - R.startSpeed) * progress
+  course.gapTime = R.startGapTime + (R.minGapTime - R.startGapTime) * progress
+  course.doubleChance =
+    R.maxDoubleChance * clamp01((meters - R.doubleFromDistance) / (R.rampDistance - R.doubleFromDistance))
+  return course
+}
+
+function clamp01(t) {
+  return t < 0 ? 0 : t > 1 ? 1 : t
+}
+
+// Smooth start and stop for the lane slide (same as PlayerCar).
+function easeInOut(t) {
+  return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)
+}
+
+/** A racer at the start line. Plain data, so it can be cloned and sent as JSON. */
+export function createRacerState(seed) {
+  const x = laneX(R.startLane)
+  return {
+    tick: 0,
+    lane: R.startLane,
+    x,
+    slideFromX: x,
+    slideTime: 0,
+    sliding: false,
+    distance: 0, // world units
+    speed: R.startSpeed,
+    stun: 0,
+    ghost: 0,
+    crashes: 0,
+    carsPassed: 0,
+    finished: false,
+    finishTime: -1, // seconds, to a fraction of a tick
+    rng: seed >>> 0,
+    travel: 0,
+    nextGap: R.firstRowGap,
+    prevBlocked: [false, false, false],
+    lastColor: -1,
+    nextEnemyId: 1,
+    // { id, lane, y, color, model, passed }; color/model are indexes.
+    enemies: [],
+  }
+}
+
+export function cloneRacerState(s) {
+  const copy = { ...s, prevBlocked: s.prevBlocked.slice(), enemies: [] }
+  for (let i = 0; i < s.enemies.length; i++) copy.enemies.push({ ...s.enemies[i] })
+  return copy
+}
+
+/** mulberry32: small, fast, and identical everywhere. Returns 0 <= n < 1. */
+function nextRandom(s) {
+  let t = (s.rng = (s.rng + 0x6d2b79f5) | 0)
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+function pick(list, s) {
+  return list[Math.min(list.length - 1, Math.floor(nextRandom(s) * list.length))]
+}
+
+/** Request a move of one lane (-1 left, +1 right). Returns true if the car moves. */
+export function moveRacer(s, dir) {
+  if (s.finished || (dir !== -1 && dir !== 1)) return false
+  const target = Math.min(R.laneCount - 1, Math.max(0, s.lane + dir))
+  if (target === s.lane) return false
+  s.lane = target
+  s.slideFromX = s.x
+  s.slideTime = 0
+  s.sliding = true
+  return true
+}
+
+const ALL_LANES = [0, 1, 2]
+const rowBlocked = [false, false, false]
+
+/** Same fairness rules as SpawnManager: one lane is always passable. */
+function chooseRow(s, doubleChance) {
+  const prevFree = ALL_LANES.filter((lane) => !s.prevBlocked[lane])
+  rowBlocked.fill(false)
+  if (nextRandom(s) < doubleChance) {
+    const freeLane = pick(prevFree, s)
+    for (const lane of ALL_LANES) rowBlocked[lane] = lane !== freeLane
+    return
+  }
+  const candidates = prevFree.length === 1 ? ALL_LANES.filter((lane) => lane !== prevFree[0]) : ALL_LANES
+  rowBlocked[pick(candidates, s)] = true
+}
+
+function spawnRow(s, y, doubleChance) {
+  chooseRow(s, doubleChance)
+  for (let lane = 0; lane < R.laneCount; lane++) {
+    if (!rowBlocked[lane]) continue
+    let color = Math.floor(nextRandom(s) * R.enemyColorCount)
+    if (color === s.lastColor) color = (color + 1) % R.enemyColorCount
+    s.lastColor = color
+    const model = Math.floor(nextRandom(s) * R.enemyModelCount)
+    s.enemies.push({ id: s.nextEnemyId++, lane, y, color, model, passed: false })
+  }
+  for (let lane = 0; lane < R.laneCount; lane++) s.prevBlocked[lane] = rowBlocked[lane]
+}
+
+function overlaps(s, e) {
+  const ax = s.x - R.playerWidth / 2 + R.playerInsetX
+  const aw = R.playerWidth - R.playerInsetX * 2
+  const ay = PLAYER_Y + R.playerInsetY
+  const ah = R.playerHeight - R.playerInsetY * 2
+  const bx = laneX(e.lane) - R.enemyWidth / 2 + R.enemyInsetX
+  const bw = R.enemyWidth - R.enemyInsetX * 2
+  const by = e.y + R.enemyInsetY
+  const bh = R.enemyHeight - R.enemyInsetY * 2
+  return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
+}
+
+/** Advances a racer by one fixed step. Apply this tick's moves first. */
+export function stepRacer(s) {
+  const dt = R.step
+  s.tick++
+  if (s.finished) return
+
+  if (s.sliding) {
+    s.slideTime += dt
+    const t = Math.min(1, s.slideTime / R.laneChangeDuration)
+    const targetX = laneX(s.lane)
+    s.x = s.slideFromX + (targetX - s.slideFromX) * easeInOut(t)
+    if (t >= 1) {
+      s.x = targetX
+      s.sliding = false
+    }
+  }
+
+  const c = courseAt(s.distance / R.unitsPerMeter)
+  if (s.stun > 0) {
+    s.stun = Math.max(0, s.stun - dt)
+    s.speed = R.stunSpeed
+  } else if (s.speed < c.speed) {
+    s.speed = Math.min(c.speed, s.speed + R.recoverAccel * dt)
+  } else {
+    s.speed = c.speed
+  }
+  if (s.ghost > 0) s.ghost = Math.max(0, s.ghost - dt)
+
+  const before = s.distance
+  s.distance += s.speed * dt
+
+  // Traffic scrolls at relativeSpeed x road speed, as in Classic mode.
+  const enemyMove = s.speed * R.relativeSpeed * dt
+  s.travel += enemyMove
+  if (s.travel >= s.nextGap) {
+    s.travel -= s.nextGap
+    spawnRow(s, -R.enemyHeight + s.travel, c.doubleChance)
+    const time = c.gapTime * (1 + nextRandom(s) * R.gapJitter)
+    s.nextGap = Math.max(R.minRowGap, time * c.speed * R.relativeSpeed)
+  }
+
+  const playerBottom = PLAYER_Y + R.playerHeight
+  for (let i = s.enemies.length - 1; i >= 0; i--) {
+    const e = s.enemies[i]
+    e.y += enemyMove
+    if (s.ghost === 0 && overlaps(s, e)) {
+      s.enemies.splice(i, 1)
+      s.crashes++
+      s.stun = R.stunTime
+      s.ghost = R.ghostTime
+      s.speed = R.stunSpeed
+      continue
+    }
+    if (!e.passed && e.y > playerBottom) {
+      e.passed = true
+      s.carsPassed++
+    }
+    if (e.y > R.worldHeight) s.enemies.splice(i, 1)
+  }
+
+  if (s.distance >= FINISH_UNITS) {
+    s.finished = true
+    // Crossing time to a fraction of a step, so near ties are fair.
+    const fraction = (FINISH_UNITS - before) / (s.distance - before)
+    s.finishTime = (s.tick - 1 + fraction) * dt
+  }
+}
+
+/**
+ * A racer plus its recent history, so an input that arrives late can be
+ * applied at the tick it was made: rewind to that tick and replay. Used by
+ * the server for fairness and by the client to re-sync with the server.
+ */
+export class RacerTimeline {
+  constructor(seed, { maxRewindTicks = R.maxRewindTicks } = {}) {
+    this.maxRewindTicks = maxRewindTicks
+    this.state = createRacerState(seed)
+    // First tick this timeline has history for (it may start mid-race).
+    this.baseTick = 0
+    // Lane inputs { tick, dir, seq }, sorted by tick.
+    this.inputs = []
+    // tick -> state at the start of that tick (before its inputs).
+    this.history = new Map()
+  }
+
+  /** The oldest tick an input can still be applied at. */
+  get earliestTick() {
+    return Math.max(this.baseTick, this.state.tick - this.maxRewindTicks)
+  }
+
+  /**
+   * Adds a lane input made at `tick`. Ticks older than the rewind window
+   * are moved up to the oldest allowed tick. Returns the tick used.
+   */
+  addInput(tick, dir, seq = 0) {
+    const at = Math.max(tick, this.earliestTick)
+    let i = this.inputs.length
+    while (i > 0 && this.inputs[i - 1].tick > at) i--
+    this.inputs.splice(i, 0, { tick: at, dir, seq })
+    if (at < this.state.tick) {
+      const target = this.state.tick
+      this.state = cloneRacerState(this.history.get(at))
+      this.advanceTo(target)
+    }
+    return at
+  }
+
+  /** Simulates forward until state.tick === target. */
+  advanceTo(target) {
+    const inputs = this.inputs
+    while (this.state.tick < target) {
+      const s = this.state
+      this.history.set(s.tick, cloneRacerState(s))
+      for (let i = 0; i < inputs.length; i++) {
+        if (inputs[i].tick === s.tick) moveRacer(s, inputs[i].dir)
+        else if (inputs[i].tick > s.tick) break
+      }
+      stepRacer(s)
+    }
+    this.prune()
+  }
+
+  /** Replaces the current state (e.g. with the server's) and replays inputs since then. */
+  resetTo(state, target = state.tick) {
+    this.state = cloneRacerState(state)
+    this.baseTick = state.tick
+    this.history.clear()
+    this.advanceTo(Math.max(target, state.tick))
+  }
+
+  stateAt(tick) {
+    if (tick === this.state.tick) return this.state
+    return this.history.get(tick) ?? null
+  }
+
+  prune() {
+    const oldest = this.earliestTick
+    for (const tick of this.history.keys()) {
+      if (tick < oldest) this.history.delete(tick)
+      else break
+    }
+    let drop = 0
+    while (drop < this.inputs.length && this.inputs[drop].tick < oldest) drop++
+    if (drop > 0) this.inputs.splice(0, drop)
+  }
+}
+
+/** True when two states of the same racer agree on everything that matters. */
+export function statesMatch(a, b) {
+  return (
+    a.tick === b.tick &&
+    a.lane === b.lane &&
+    a.crashes === b.crashes &&
+    a.finished === b.finished &&
+    a.enemies.length === b.enemies.length &&
+    Math.abs(a.distance - b.distance) < 0.001 &&
+    Math.abs(a.x - b.x) < 0.001
+  )
+}

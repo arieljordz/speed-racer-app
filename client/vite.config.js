@@ -13,7 +13,12 @@ const THEME_COLOR = '#0b0d17'
  */
 function contentSecurityPolicy(apiUrl) {
   const connect = ["'self'"]
-  if (apiUrl) connect.push(new URL(apiUrl).origin)
+  if (apiUrl) {
+    const api = new URL(apiUrl)
+    connect.push(api.origin)
+    // Multiplayer uses a WebSocket to the same host.
+    connect.push(`${api.protocol === 'https:' ? 'wss:' : 'ws:'}//${api.host}`)
+  }
   const policy = [
     "default-src 'self'",
     "script-src 'self'",

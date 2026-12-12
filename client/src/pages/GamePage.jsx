@@ -27,7 +27,7 @@ const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate 
 
 const PANEL = { garage: 'garage', howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings', account: 'account' }
 
-export function GamePage() {
+export function GamePage({ onMultiplayer }) {
   const [audio] = useState(() => new AudioService())
   const [settings, setSetting] = useSettings()
   const [scores, setScores] = useState(() => {
@@ -160,6 +160,13 @@ export function GamePage() {
           bestScore={scores.bestScore}
           racer={racer}
           onStart={start}
+          onMultiplayer={
+            onMultiplayer &&
+            (() => {
+              audio.play('select')
+              onMultiplayer()
+            })
+          }
           onGarage={() => openPanel(PANEL.garage)}
           onHowToPlay={() => openPanel(PANEL.howToPlay)}
           onHighScores={() => openPanel(PANEL.highScores)}

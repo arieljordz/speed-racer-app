@@ -93,6 +93,10 @@ On the Vercel URL:
       Safari *Share → Add to Home Screen*. It opens without browser UI.
 - [ ] Push a small change, wait for the deploy, reopen the game: it offers
       "A new version is ready" on the menu (never during a run).
+- [ ] **Multiplayer**: open the game in two browsers (or a normal and a
+      private window), create a room in one and join with the code in the
+      other; ready up, start, and check both see each other race. Reload
+      one mid-race: it returns to the race.
 - [ ] Browser console: no errors, no Content Security Policy warnings.
 
 ## Environment variables
@@ -111,6 +115,11 @@ On the Vercel URL:
 | `RATE_LIMIT_AUTH`  | No              | `20` per 15 min                                | Sign-in and sign-up attempts per IP             |
 | `RATE_LIMIT_SCORES`| No              | `30` per min                                   | Score posts per IP                              |
 | `RATE_LIMIT_READS` | No              | `120` per min                                  | Profile and leaderboard reads per IP            |
+| `MP_MIN_PLAYERS`   | No              | `2`                                            | Racers needed to start (1 allows solo testing)  |
+| `MP_MATCH_TIMEOUT_MS` | No           | `60000`                                        | Matchmaking gives up after this long alone      |
+| `MP_MATCH_FILL_MS` | No              | `5000`                                         | Wait for more racers once a match is found      |
+| `MP_RECONNECT_GRACE_MS` | No         | `30000`                                        | A dropped player keeps their lobby place this long |
+| `MP_FINISH_WINDOW_MS` | No           | `20000`                                        | Time others get to finish after the winner      |
 
 The server refuses to start in production if a required value is missing
 or `JWT_SECRET` is too short, and says which.
@@ -132,6 +141,11 @@ put secrets there.
   headers from `vercel.json`. Hashed assets are cached for a year; the
   service worker and `index.html` are always revalidated, so updates
   arrive.
+- Multiplayer runs on the same Render service and port (Socket.IO,
+  WebSocket with HTTP long-polling fallback). Rooms and races live in
+  the server's memory: a restart or redeploy ends races in progress, and
+  it must stay a **single instance** (more would need a shared adapter
+  such as Redis). Socket connections are limited to `CORS_ORIGINS`.
 - Rate limits are kept in the API's memory. That is fine for the single
   free instance; if you run more than one instance, move them to a shared
   store such as Redis.
