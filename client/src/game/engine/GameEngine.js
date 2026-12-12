@@ -1,10 +1,10 @@
-import { COLORS, EFFECTS, ENEMY, WORLD } from '../config/gameConfig.js'
+import { COLORS, DIFFICULTY, EFFECTS, ENEMY, MOTION, WORLD } from '../config/gameConfig.js'
 import { EnemyCar } from '../entities/EnemyCar.js'
 import { PlayerCar } from '../entities/PlayerCar.js'
 import { Road } from '../entities/Road.js'
-import { drawCrash, drawPopup, shakeOffset } from '../render/effects.js'
+import { drawCrash, drawExhaust, drawPopup, drawSpeedStreaks, shakeOffset } from '../render/effects.js'
 import { getRacer } from '../config/racers.js'
-import { ENEMY_MODELS, drawCar, drawRacer } from '../render/sprites.js'
+import { ENEMY_MODELS, TREAD_FRAMES, TREAD_STEP, drawCar, drawRacer } from '../render/sprites.js'
 import { DifficultyManager } from '../systems/DifficultyManager.js'
 import { InputHandler } from '../systems/InputHandler.js'
 import { ScoreManager } from '../systems/ScoreManager.js'
@@ -66,6 +66,10 @@ export class GameEngine {
     this.road = new Road()
     this.enemies = Array.from({ length: ENEMY.poolSize }, () => new EnemyCar())
     this.popups = Array.from({ length: EFFECTS.popupPoolSize }, () => ({ active: false, x: 0, y: 0, age: 0, text: '' }))
+    // Visual only: exhaust puffs behind the player's car.
+    this.exhaust = Array.from({ length: EFFECTS.exhaustPoolSize }, () => ({ active: false, x: 0, y: 0, age: 0 }))
+    this.exhaustTimer = 0
+    this.exhaustSide = 1
     this.difficulty = new DifficultyManager()
     this.score = new ScoreManager()
     this.spawner = new SpawnManager({ random })
@@ -88,7 +92,10 @@ export class GameEngine {
   setContext(ctx) {
     this.ctx = ctx
     if (ctx) {
-      ctx.imageSmoothingEnabled = false
+      // Cartoon sprites are cached at screen resolution; smoothing keeps
+      // sub-pixel motion soft instead of jagged.
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
       this.render(1)
     }
   }
@@ -130,6 +137,8 @@ export class GameEngine {
     this.road.reset()
     for (const enemy of this.enemies) enemy.active = false
     for (const popup of this.popups) popup.active = false
+    for (const puff of this.exhaust) puff.active = false
+    this.exhaustTimer = 0
     this.difficulty.update(0)
     this.score.reset()
     this.spawner.reset()
@@ -202,6 +211,7 @@ export class GameEngine {
 
   update(dt) {
     this.updatePopups(dt)
+    this.updateExhaust(dt)
     if (this.state === GAME_STATE.crashing) {
       this.updateCrash(dt)
       return
@@ -264,6 +274,38 @@ export class GameEngine {
       popup.age += dt
       if (popup.age >= EFFECTS.popupDuration) popup.active = false
     }
+  }
+
+  /**
+   * Exhaust puffs drift back with the road and fade. Visual only, and it
+   * never uses this.random, so gameplay stays the same with or without it.
+   */
+  updateExhaust(dt) {
+    const drift = this.difficulty.speed * 0.35
+    for (const puff of this.exhaust) {
+      if (!puff.active) continue
+      puff.age += dt
+      puff.y += drift * dt
+      if (puff.age >= EFFECTS.exhaustLife) puff.active = false
+    }
+    if (this.state !== GAME_STATE.running || this.reducedMotion) return
+    this.exhaustTimer += dt
+    if (this.exhaustTimer < EFFECTS.exhaustInterval) return
+    this.exhaustTimer = 0
+    const puff = this.exhaust.find((p) => !p.active)
+    if (!puff) return
+    // Alternate between two tailpipes.
+    this.exhaustSide = -this.exhaustSide
+    puff.active = true
+    puff.age = 0
+    puff.x = this.player.x + this.exhaustSide * 3
+    puff.y = this.player.y + this.player.height
+  }
+
+  /** 0 at start speed .. 1 at max speed. */
+  get speedFraction() {
+    const range = DIFFICULTY.maxSpeed - DIFFICULTY.startSpeed
+    return Math.min(1, Math.max(0, (this.difficulty.speed - DIFFICULTY.startSpeed) / range))
   }
 
   beginCrash(enemy) {
@@ -349,13 +391,52 @@ export class GameEngine {
 
     this.road.draw(ctx, alpha)
 
-    for (const enemy of this.enemies) {
-      if (!enemy.active) continue
-      drawCar(ctx, enemy.model, enemy.color, enemy.x, enemy.renderY(alpha), enemy.width, enemy.height)
+    // Visual motion only; hitboxes never move with it.
+    const animate = !this.reducedMotion && this.state !== GAME_STATE.ready
+    const distance = this.road.renderDistance(alpha)
+    const speed = this.speedFraction
+    const bobPhase = this.elapsed * Math.PI * 2 * (MOTION.bobBaseHz + MOTION.bobSpeedHz * speed)
+    if (animate && this.state === GAME_STATE.running) {
+      const intensity = (speed - EFFECTS.streakFromSpeed) / (1 - EFFECTS.streakFromSpeed)
+      drawSpeedStreaks(ctx, distance, intensity)
     }
 
+    // Enemies drive forward too, so their tyres turn slower than ours.
+    const enemyTread = Math.floor((distance * (1 - ENEMY.relativeSpeed)) / TREAD_STEP)
+    for (let i = 0; i < this.enemies.length; i++) {
+      const enemy = this.enemies[i]
+      if (!enemy.active) continue
+      const bob = animate ? Math.sin(bobPhase * 0.8 + i * 1.7) * MOTION.bobAmplitude : 0
+      drawCar(
+        ctx,
+        enemy.model,
+        enemy.color,
+        enemy.x,
+        enemy.renderY(alpha) + bob,
+        enemy.width,
+        enemy.height,
+        (enemyTread + i) % TREAD_FRAMES,
+      )
+    }
+
+    if (animate) drawExhaust(ctx, this.exhaust)
+
     const player = this.player
-    drawRacer(ctx, this.racer, player.renderX(alpha), player.y, player.width, player.height)
+    const px = player.renderX(alpha)
+    const tread = Math.floor(distance / TREAD_STEP) % TREAD_FRAMES
+    const crashed = this.state === GAME_STATE.crashing || this.state === GAME_STATE.gameOver
+    const lean = animate && !crashed ? player.leanAmount() : 0
+    const bob = animate && !crashed ? Math.sin(bobPhase) * MOTION.bobAmplitude : 0
+    if (lean) {
+      // Tilt around the car's centre.
+      const cy = player.y + player.height / 2
+      ctx.save()
+      ctx.translate(px, cy)
+      ctx.rotate((lean * MOTION.leanDegrees * Math.PI) / 180)
+      ctx.translate(-px, -cy)
+    }
+    drawRacer(ctx, this.racer, px, player.y + bob, player.width, player.height, tread)
+    if (lean) ctx.restore()
 
     if (crash) {
       const progress = Math.min(1, crash.time / EFFECTS.crashDuration)

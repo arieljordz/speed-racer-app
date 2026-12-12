@@ -53,6 +53,17 @@ export class PlayerCar {
     }
   }
 
+  /**
+   * How far the car leans into a lane change, for drawing only: -1 (full
+   * left) .. 1 (full right), strongest halfway through the slide.
+   */
+  leanAmount() {
+    if (!this.sliding) return 0
+    const t = Math.min(1, this.slideTime / this.config.laneChangeDuration)
+    const direction = Math.sign(laneCenterX(this.lane) - this.slideFromX)
+    return direction * Math.sin(Math.PI * t)
+  }
+
   /** X position to draw at, interpolated between simulation steps. */
   renderX(alpha) {
     return this.prevX + (this.x - this.prevX) * alpha
