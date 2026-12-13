@@ -112,10 +112,14 @@ body {
 
 /*
  * Layout: the game fills the space. On touch screens the controls sit
- * around it: steering for the left thumb, pedals for the right. Portrait:
- * one row [◀][▶][BRAKE][GAS] below the game. Landscape: ◀ ▶ side by side
- * on the left, GAS above BRAKE on the right. Their space stays reserved
- * when they are hidden (outside a race), so the game never resizes.
+ * around it: steering for the left thumb, pedals for the right.
+ * Portrait: one row [◀][▶][BRAKE][GAS] below the game, and only during a
+ * race (data-strip): elsewhere the game takes the full height, with no
+ * empty band at the bottom. The strip stays for the whole race, buttons
+ * hidden or not, so the game resizes only when a race starts or ends.
+ * Landscape: ◀ ▶ side by side on the left, GAS above BRAKE on the right,
+ * in side columns that are always there (the screen is wider than the
+ * game anyway).
  */
 .game-layout {
   display: grid;
@@ -126,7 +130,7 @@ body {
   grid-template-areas: 'game';
 }
 
-.game-layout[data-touch] {
+.game-layout[data-touch][data-strip] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr) 5.5rem;
   grid-template-areas:
@@ -134,8 +138,16 @@ body {
     'left right brake gas';
 }
 
+/* Portrait outside a race: no strip, so the buttons take no space at all. */
+@media (orientation: portrait) {
+  .game-layout[data-touch]:not([data-strip]) .control-button {
+    display: none;
+  }
+}
+
 @media (orientation: landscape) {
-  .game-layout[data-touch] {
+  .game-layout[data-touch],
+  .game-layout[data-touch][data-strip] {
     grid-template-columns: minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) auto minmax(5.5rem, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:

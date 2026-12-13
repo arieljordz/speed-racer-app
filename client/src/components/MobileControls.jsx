@@ -38,7 +38,8 @@ function ControlButton({ action, label, input, area, active, children, className
       tabIndex={-1}
       data-pressed={pressed ? '' : undefined}
       // Hidden outside a race: invisible, untappable and skipped by screen
-      // readers, but still holding its place so the game never resizes.
+      // readers. Whether it still takes space is up to the layout (CSS
+      // data-strip): yes for the rest of a race, so the game does not jump.
       aria-hidden={active ? undefined : 'true'}
       style={{ gridArea: area, visibility: active ? undefined : 'hidden' }}
       className={`control-button grid min-h-20 min-w-12 place-items-center rounded-2xl border-[3px] border-ink text-white shadow-[0_5px_0_var(--color-ink)] data-[pressed]:translate-y-1 data-[pressed]:shadow-[0_1px_0_var(--color-ink)] motion-reduce:data-[pressed]:translate-y-0 ${className}`}
@@ -55,8 +56,8 @@ function ControlButton({ action, label, input, area, active, children, className
 
 /**
  * @param {{ input: object, active?: boolean }} props
- *   active: in a race. Otherwise the buttons are hidden (their space is
- *   kept) and anything held is released.
+ *   active: in a race. Otherwise the buttons are hidden and anything
+ *   held is released.
  */
 export function MobileControls({ input, active = true }) {
   useEffect(() => {

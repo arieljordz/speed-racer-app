@@ -58,6 +58,27 @@ test.describe('responsive layout', () => {
     expect(Math.min(brake.x, gas.x)).toBeGreaterThan(right.x)
   })
 
+  test('in portrait, the controls take space only during a run', async ({ page, isMobile }) => {
+    const viewport = page.viewportSize()
+    test.skip(!isMobile || viewport.width > viewport.height, 'portrait touch layout only')
+    await page.goto('/')
+    const canvas = page.getByRole('img', { name: 'Speed Racer game area' })
+    await expect(canvas).toBeVisible()
+
+    // Menu: no band reserved at the bottom; the game is centered in the
+    // full height.
+    const menu = await box(canvas)
+    const below = viewport.height - (menu.y + menu.height)
+    expect(Math.abs(below - menu.y)).toBeLessThan(4)
+
+    // Run: the controls' row appears below the game, never over it.
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    const left = await box(page.getByRole('button', { name: 'Move left' }))
+    const run = await box(canvas)
+    expect(left.y).toBeGreaterThanOrEqual(run.y + run.height)
+    expect(run.y).toBeLessThan(menu.y + 1)
+  })
+
   test('menu buttons meet the 48 px touch target and fit on screen', async ({ page }) => {
     await page.goto('/')
     const viewport = page.viewportSize()
@@ -66,7 +87,9 @@ test.describe('responsive layout', () => {
     expect(count).toBeGreaterThan(0)
     for (let i = 0; i < count; i++) {
       const rect = await box(buttons.nth(i))
-      expect(rect.height).toBeGreaterThanOrEqual(48)
+      // 48 CSS px (min-h-12); at fractional positions the measured box can
+      // come out a few hundred-thousandths of a pixel short.
+      expect(rect.height).toBeGreaterThanOrEqual(47.99)
       expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height)
     }
   })

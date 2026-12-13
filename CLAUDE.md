@@ -136,8 +136,11 @@ Controls:
 - Desktop: Left/Right arrow keys and A/D keys.
 - Mobile/tablet: on-screen Left and Right controls, shown only during a
   race (a Classic run, paused included, or a multiplayer countdown and
-  race until you finish). Outside a race they are hidden but keep their
-  space, so the game area never resizes.
+  race until you finish). In portrait their row below the game exists
+  only during a race (a whole Classic run; a multiplayer race until the
+  results), so menus use the full height; the game resizes once when a
+  race starts and ends, never mid-race. Landscape keeps them in side
+  columns that are always there.
 - Speed controls (always on, in Classic and multiplayer; there is no
   setting): hold Up/W to accelerate and Down/S to brake around the
   automatic cruise speed, or the on-screen GAS and BRAKE buttons. The

@@ -210,6 +210,8 @@ export function GamePage({ onMultiplayer }) {
   return (
     <main
       className="game-layout"
+      // Touch controls' space, portrait: for the whole run, pause included.
+      data-strip={inRun ? '' : undefined}
       data-touch={isTouch ? '' : undefined}
     >
       <GameCanvas engine={engine}>

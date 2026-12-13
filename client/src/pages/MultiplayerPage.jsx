@@ -175,7 +175,13 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
   }
 
   return (
-    <main className="game-layout" data-touch={isTouch ? '' : undefined}>
+    <main
+      className="game-layout"
+      data-touch={isTouch ? '' : undefined}
+      // Touch controls' space, portrait: from the countdown until results,
+      // so the road does not jump while you watch others finish.
+      data-strip={racing ? '' : undefined}
+    >
       <GameCanvas engine={engine}>
         {racing && (
           <>
