@@ -55,10 +55,13 @@ export function loadConfig(env = process.env) {
       // Players needed to start a race (private rooms and matchmaking).
       minPlayers: intFrom(env.MP_MIN_PLAYERS, 2, 1, 4),
       countdownMs: 3000,
-      // Public matchmaking: give up after matchTimeoutMs alone; once enough
-      // players are found, wait matchFillMs for more before starting.
-      matchTimeoutMs: intFrom(env.MP_MATCH_TIMEOUT_MS, 60_000, 1000, 600_000),
-      matchFillMs: intFrom(env.MP_MATCH_FILL_MS, 5000, 0, 60_000),
+      // Public matchmaking: a match is matchSize players (capped at
+      // maxPlayers; lower it to test alone). Searching gives up after
+      // matchTimeoutMs without a match, and once a match is found everyone
+      // has acceptMs to accept it.
+      matchSize: intFrom(env.MP_MATCH_SIZE, 4, 1, 4),
+      matchTimeoutMs: intFrom(env.MP_MATCH_TIMEOUT_MS, 120_000, 1000, 600_000),
+      acceptMs: intFrom(env.MP_ACCEPT_MS, 15_000, 1000, 120_000),
       // A player who drops out of a lobby keeps their place this long.
       reconnectGraceMs: intFrom(env.MP_RECONNECT_GRACE_MS, 30_000, 1000, 600_000),
       // After the winner finishes, others have this long to cross the line.

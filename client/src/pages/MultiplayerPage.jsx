@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { GameCanvas } from '../components/GameCanvas.jsx'
 import { Garage } from '../components/Garage.jsx'
@@ -102,6 +102,19 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
   }, [engine, audio])
 
   const racing = Boolean(mp.race)
+
+  // A race was found: get the player's attention, once per accept phase.
+  const acceptDeadline = mp.matchFound?.deadline ?? null
+  // Read through a ref: changing the setting must not ring again.
+  const vibrationRef = useRef(settings.vibration)
+  useEffect(() => {
+    vibrationRef.current = settings.vibration
+  }, [settings.vibration])
+  useEffect(() => {
+    if (acceptDeadline === null) return
+    audio.play('matchFound')
+    if (vibrationRef.current && canVibrate) navigator.vibrate([120, 80, 120])
+  }, [acceptDeadline, audio])
   useEffect(() => {
     if (mp.race?.status === 'racing' && settings.music) audio.startMusic()
     else audio.stopMusic()

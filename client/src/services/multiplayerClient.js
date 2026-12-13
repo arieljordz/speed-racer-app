@@ -91,6 +91,7 @@ export const SERVER_EVENTS = [
   'player_finished',
   'race_finished',
   'matchmaking_found',
+  'matchmaking_resumed',
   'matchmaking_timeout',
   'error_message',
 ]

@@ -1,10 +1,13 @@
-import { useServerCountdown } from './useServerCountdown.js'
 import { ConnectionBadge } from './ConnectionBadge.jsx'
+import { MatchFoundDialog } from './MatchFoundDialog.jsx'
 
-/** Public matchmaking: who has been found so far, and a Cancel button. */
+/**
+ * Public matchmaking: who has been found so far and a Cancel button, then
+ * the accept popup once the room is full.
+ */
 export function Matchmaking({ mp, serverNow }) {
   const { room, matchFound } = mp
-  const seconds = useServerCountdown(matchFound?.startsAt ?? null, serverNow)
+  const size = room.matchSize ?? room.maxPlayers
   return (
     <section
       aria-labelledby="mm-title"
@@ -15,9 +18,7 @@ export function Matchmaking({ mp, serverNow }) {
       </h2>
       <ConnectionBadge connection={mp.connection} />
       <p role="status" aria-live="polite" className="text-sm tracking-widest">
-        {matchFound
-          ? `Starting in ${Math.max(0, seconds)}…`
-          : `${room.players.length} of ${room.maxPlayers} racers`}
+        {`${room.players.length} of ${size} racers`}
       </p>
       {!matchFound && <span aria-hidden="true" className="text-2xl motion-safe:animate-pulse">· · ·</span>}
       <ul className="flex w-full max-w-56 flex-col gap-1 text-xs normal-case">
@@ -31,6 +32,16 @@ export function Matchmaking({ mp, serverNow }) {
       <button type="button" autoFocus onClick={mp.cancelMatch} className="menu-button-secondary">
         Cancel
       </button>
+      {matchFound && (
+        <MatchFoundDialog
+          // A new accept phase (new deadline) gets a fresh dialog and focus.
+          key={matchFound.deadline}
+          matchFound={matchFound}
+          serverNow={serverNow}
+          onAccept={mp.acceptMatch}
+          onDecline={mp.declineMatch}
+        />
+      )}
     </section>
   )
 }

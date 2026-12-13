@@ -67,6 +67,12 @@ const SOUND_EFFECTS = {
     )
   },
   select: (a, t) => a.tone({ type: 'square', freq: 880, start: t, duration: 0.03, volume: 0.08 }),
+  // Multiplayer: a race was found and needs accepting. Two rising chimes.
+  matchFound: (a, t) => {
+    ;[659, 988, 659, 988].forEach((freq, i) =>
+      a.tone({ type: 'triangle', freq, start: t + i * 0.12, duration: 0.1, volume: 0.25 }),
+    )
+  },
 }
 
 export class AudioService {

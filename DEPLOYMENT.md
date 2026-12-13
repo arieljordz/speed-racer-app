@@ -115,9 +115,10 @@ On the Vercel URL:
 | `RATE_LIMIT_AUTH`  | No              | `20` per 15 min                                | Sign-in and sign-up attempts per IP             |
 | `RATE_LIMIT_SCORES`| No              | `30` per min                                   | Score posts per IP                              |
 | `RATE_LIMIT_READS` | No              | `120` per min                                  | Profile and leaderboard reads per IP            |
-| `MP_MIN_PLAYERS`   | No              | `2`                                            | Racers needed to start (1 allows solo testing)  |
-| `MP_MATCH_TIMEOUT_MS` | No           | `60000`                                        | Matchmaking gives up after this long alone      |
-| `MP_MATCH_FILL_MS` | No              | `5000`                                         | Wait for more racers once a match is found      |
+| `MP_MIN_PLAYERS`   | No              | `2`                                            | Racers needed to start a private room (1 allows solo testing) |
+| `MP_MATCH_SIZE`    | No              | `4`                                            | Racers in a Find race match (1 allows solo testing) |
+| `MP_MATCH_TIMEOUT_MS` | No           | `120000`                                       | Matchmaking gives up after this long without a match |
+| `MP_ACCEPT_MS`     | No              | `15000`                                        | Time everyone gets to accept a found race       |
 | `MP_RECONNECT_GRACE_MS` | No         | `30000`                                        | A dropped player keeps their lobby place this long |
 | `MP_FINISH_WINDOW_MS` | No           | `20000`                                        | Time others get to finish after the winner      |
 

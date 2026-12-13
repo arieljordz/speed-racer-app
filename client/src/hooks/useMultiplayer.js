@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const NOTICE_MS = 3500
 
-const LEFT_REASONS = { left: 'left the room', kicked: 'was removed by the host', timeout: 'lost connection' }
+const LEFT_REASONS = {
+  left: 'left the room',
+  kicked: 'was removed by the host',
+  timeout: 'lost connection',
+  declined: 'declined the race',
+  missed: "didn't accept in time",
+}
 
 /**
  * Multiplayer state for the UI: connection, room, race and results. Server
@@ -103,9 +109,23 @@ export function useMultiplayer({ client, engine }) {
         leaveRace()
         if (data.roomClosed) setRoom(null)
       }),
+      // A full room is waiting for everyone to accept (sent again on every
+      // accept, and to a player who reconnects in time).
       client.on('matchmaking_found', (data) => {
         setRoom(data.room)
-        setMatchFound({ startsAt: data.startsAt })
+        setMatchFound({
+          deadline: data.deadline,
+          acceptMs: data.acceptMs,
+          accepted: data.accepted,
+          needed: data.needed,
+          youAccepted: data.youAccepted,
+        })
+      }),
+      // Someone declined or did not answer: back to searching.
+      client.on('matchmaking_resumed', (data) => {
+        setRoom(data.room)
+        setMatchFound(null)
+        notify(data.message)
       }),
       client.on('matchmaking_timeout', (data) => {
         setRoom(null)
@@ -166,6 +186,19 @@ export function useMultiplayer({ client, engine }) {
       const reply = await run('cancel_matchmaking')
       setRoom(null)
       setMatchFound(null)
+      return reply
+    },
+    acceptMatch: async () => {
+      setMatchFound((m) => (m ? { ...m, youAccepted: true } : m))
+      const reply = await run('accept_match')
+      if (!reply?.ok) setMatchFound((m) => (m ? { ...m, youAccepted: false } : m))
+      return reply
+    },
+    declineMatch: async () => {
+      const reply = await run('decline_match')
+      setRoom(null)
+      setMatchFound(null)
+      notify('You declined the race.')
       return reply
     },
     rematch: async () => {

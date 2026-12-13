@@ -36,6 +36,7 @@ const MESSAGES = {
   not_in_lobby: 'You can only do that in the lobby.',
   player_not_found: 'That player is not in this room.',
   public_room: 'Public rooms start automatically.',
+  no_match: 'There is no race waiting for you to accept.',
   name_locked: 'Signed-in players race under their account name.',
 }
 
@@ -59,7 +60,12 @@ export class MultiplayerServer {
     // Racers start one per lane, so a race holds at most laneCount players
     // (adding a lane raises the cap).
     const maxPlayers = Math.min(config.multiplayer.maxPlayers, RACE_RULES.laneCount)
-    this.mp = { ...config.multiplayer, maxPlayers, minPlayers: Math.min(config.multiplayer.minPlayers, maxPlayers) }
+    this.mp = {
+      ...config.multiplayer,
+      maxPlayers,
+      minPlayers: Math.min(config.multiplayer.minPlayers, maxPlayers),
+      matchSize: Math.min(config.multiplayer.matchSize, maxPlayers),
+    }
     this.now = now
     this.persist = persist
     this.logger = logger
@@ -167,6 +173,7 @@ export class MultiplayerServer {
     if (room) {
       socket.join(room.code)
       socket.emit('room_joined', { room: this.publicRoom(room), you: player.id, reconnected: true, race: this.raceInfo(room, player) })
+      if (room.accept) socket.emit('matchmaking_found', this.acceptInfo(room, player))
       this.broadcastRoom(room)
     }
 
@@ -268,6 +275,8 @@ export class MultiplayerServer {
     on('request_rematch', null, (data, reply) => this.rematch(player, reply))
     on('find_match', findMatchSchema, (data, reply) => this.findMatch(player, data, reply))
     on('cancel_matchmaking', null, (data, reply) => this.cancelMatchmaking(player, reply))
+    on('accept_match', null, (data, reply) => this.acceptMatch(player, reply))
+    on('decline_match', null, (data, reply) => this.declineMatch(player, reply))
     on('request_state', null, (data, reply) => {
       const room = this.roomOf(player)
       reply({ ok: true, room: room ? this.publicRoom(room) : null, you: player.id, race: room ? this.raceInfo(room, player) : null })
@@ -326,8 +335,9 @@ export class MultiplayerServer {
       raceId: null,
       raceTimer: null,
       countdownTimer: null,
-      fillTimer: null,
-      matchFoundAt: null,
+      // Public rooms only: the accept phase once the room is full,
+      // { deadline, accepted: Set of player ids, timer }.
+      accept: null,
       lastResults: null,
       createdAt: this.now(),
     }
@@ -390,12 +400,10 @@ export class MultiplayerServer {
       return
     }
     if (room.hostId === player.id) room.hostId = room.isPublic ? null : room.players[0]
-    if (room.isPublic && room.status === ROOM_STATUS.lobby && room.players.length < this.mp.minPlayers) {
-      clearTimeout(room.fillTimer)
-      room.fillTimer = null
-      room.matchFoundAt = null
-    }
     this.io.to(room.code).emit('player_left', { playerId: player.id, name: player.name, reason })
+    // Anyone leaving during the accept phase (declining, cancelling, not
+    // answering) calls the match off; the rest keep searching.
+    if (room.accept) this.resumeSearch(room)
     this.broadcastRoom(room)
   }
 
@@ -406,9 +414,10 @@ export class MultiplayerServer {
 
   clearRoomTimers(room) {
     clearTimeout(room.countdownTimer)
-    clearTimeout(room.fillTimer)
+    clearTimeout(room.accept?.timer)
     clearInterval(room.raceTimer)
-    room.countdownTimer = room.fillTimer = room.raceTimer = null
+    room.countdownTimer = room.raceTimer = null
+    room.accept = null
   }
 
   setReady(player, ready, reply) {
@@ -498,10 +507,16 @@ export class MultiplayerServer {
       reply({ ok: true, room: this.publicRoom(current), you: player.id })
       return
     }
-    // Only open public rooms that have not started and have space.
+    // Only public rooms that are still searching: not started, not asking
+    // for accepts, and with space.
     let room = null
     for (const candidate of this.rooms.values()) {
-      if (candidate.isPublic && candidate.status === ROOM_STATUS.lobby && candidate.players.length < this.mp.maxPlayers) {
+      if (
+        candidate.isPublic &&
+        candidate.status === ROOM_STATUS.lobby &&
+        !candidate.accept &&
+        candidate.players.length < this.mp.matchSize
+      ) {
         if (!room || candidate.players.length > room.players.length) room = candidate
       }
     }
@@ -509,8 +524,7 @@ export class MultiplayerServer {
     this.addToRoom(player, room)
     // Searching means ready to race.
     player.ready = true
-    clearTimeout(player.matchTimer)
-    player.matchTimer = setTimeout(() => this.matchTimeout(player, room), this.mp.matchTimeoutMs)
+    this.startSearchTimer(player, room)
 
     const payload = { room: this.publicRoom(room), you: player.id }
     player.socket?.emit('room_joined', payload)
@@ -518,48 +532,116 @@ export class MultiplayerServer {
     this.updateMatchmaking(room)
   }
 
+  startSearchTimer(player, room) {
+    clearTimeout(player.matchTimer)
+    player.matchTimer = setTimeout(() => this.matchTimeout(player, room), this.mp.matchTimeoutMs)
+  }
+
   updateMatchmaking(room) {
-    const count = room.players.length
-    if (count >= this.mp.maxPlayers) {
-      this.announceMatch(room)
-      this.startCountdown(room)
-      return
-    }
-    if (count >= this.mp.minPlayers) {
-      this.announceMatch(room)
-      // Wait a moment for more players, then go.
-      room.fillTimer ??= setTimeout(() => {
-        room.fillTimer = null
-        this.startPublicRace(room)
-      }, this.mp.matchFillMs)
-    }
+    if (!room.accept && room.players.length >= this.mp.matchSize) this.beginAccept(room)
     this.broadcastRoom(room)
   }
 
-  announceMatch(room) {
-    room.matchFoundAt ??= this.now()
-    const startsAt = room.matchFoundAt + this.mp.matchFillMs
-    this.io.to(room.code).emit('matchmaking_found', { room: this.publicRoom(room), startsAt })
-  }
-
-  startPublicRace(room) {
-    if (room.status !== ROOM_STATUS.lobby) return
-    // Players who dropped out while waiting do not race.
+  /**
+   * The room is full: everyone has acceptMs to accept. The race starts
+   * only when all of them have; removeFromRoom and acceptTimeout are the
+   * other ways the phase ends.
+   */
+  beginAccept(room) {
+    room.accept = {
+      deadline: this.now() + this.mp.acceptMs,
+      accepted: new Set(),
+      timer: setTimeout(() => this.acceptTimeout(room), this.mp.acceptMs),
+    }
+    // Nobody times out of searching while deciding.
     for (const id of room.players) {
       const p = this.players.get(id)
-      if (p && !p.connected) this.removeFromRoom(p, 'timeout')
+      if (!p) continue
+      clearTimeout(p.matchTimer)
+      p.matchTimer = null
     }
-    if (!this.rooms.has(room.code)) return
-    if (room.players.length < this.mp.minPlayers) {
+    this.sendAcceptState(room)
+  }
+
+  /** The accept popup's state, for one player. */
+  acceptInfo(room, player) {
+    return {
+      room: this.publicRoom(room),
+      deadline: room.accept.deadline,
+      acceptMs: this.mp.acceptMs,
+      accepted: room.accept.accepted.size,
+      needed: room.players.length,
+      youAccepted: room.accept.accepted.has(player.id),
+    }
+  }
+
+  sendAcceptState(room) {
+    for (const id of room.players) {
+      const p = this.players.get(id)
+      if (p) p.socket?.emit('matchmaking_found', this.acceptInfo(room, p))
+    }
+  }
+
+  acceptMatch(player, reply) {
+    const room = this.roomOf(player)
+    if (!room?.isPublic || !room.accept) return 'no_match'
+    room.accept.accepted.add(player.id)
+    reply({ ok: true })
+    if (room.players.every((id) => room.accept.accepted.has(id))) {
+      clearTimeout(room.accept.timer)
+      room.accept = null
+      this.startCountdown(room)
+      return null
+    }
+    this.sendAcceptState(room)
+    return null
+  }
+
+  declineMatch(player, reply) {
+    const room = this.roomOf(player)
+    if (!room?.isPublic || !room.accept) return 'no_match'
+    this.removeFromRoom(player, 'declined')
+    reply({ ok: true })
+    return null
+  }
+
+  /** Time is up: whoever has not accepted is out, the rest search on. */
+  acceptTimeout(room) {
+    if (!room.accept || !this.rooms.has(room.code)) return
+    const { accepted } = room.accept
+    // End the phase first, so removing each missing player does not tell
+    // the other missing ones to keep searching.
+    room.accept = null
+    for (const id of room.players.filter((pid) => !accepted.has(pid))) {
+      const p = this.players.get(id)
+      if (!p) continue
+      p.socket?.emit('matchmaking_timeout', { message: "You didn't accept the race in time." })
+      this.removeFromRoom(p, 'missed')
+    }
+    if (this.rooms.has(room.code)) {
+      this.resumeSearch(room)
       this.broadcastRoom(room)
-      return
     }
-    this.startCountdown(room)
+  }
+
+  /** Calls off the accept phase; the players still here keep searching. */
+  resumeSearch(room) {
+    clearTimeout(room.accept?.timer)
+    room.accept = null
+    for (const id of room.players) {
+      const p = this.players.get(id)
+      if (!p) continue
+      this.startSearchTimer(p, room)
+      p.socket?.emit('matchmaking_resumed', {
+        room: this.publicRoom(room),
+        message: 'Not everyone accepted. Still searching…',
+      })
+    }
   }
 
   matchTimeout(player, room) {
     player.matchTimer = null
-    if (player.roomCode !== room.code || room.status !== ROOM_STATUS.lobby || room.matchFoundAt !== null) return
+    if (player.roomCode !== room.code || room.status !== ROOM_STATUS.lobby || room.accept) return
     this.removeFromRoom(player, 'timeout')
     player.socket?.emit('matchmaking_timeout', { message: 'No other racers found. Try again in a moment.' })
   }
@@ -576,8 +658,6 @@ export class MultiplayerServer {
     // The status check makes a second start (double click, two events in
     // flight) a no-op.
     if (room.status !== ROOM_STATUS.lobby) return
-    clearTimeout(room.fillTimer)
-    room.fillTimer = null
     room.status = ROOM_STATUS.countdown
     room.raceId = randomUUID()
 
@@ -718,6 +798,7 @@ export class MultiplayerServer {
       hostId: room.hostId,
       maxPlayers: this.mp.maxPlayers,
       minPlayers: this.mp.minPlayers,
+      matchSize: this.mp.matchSize,
       raceDistance: RACE_RULES.raceDistance,
       players: room.players.map((id) => this.players.get(id)).filter(Boolean).map((p) => this.publicPlayer(p, room)),
       canStart: !room.isPublic && this.startBlocker(room) === null,

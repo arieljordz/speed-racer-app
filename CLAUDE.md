@@ -440,6 +440,12 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   bump counts in snapshots, so bumps between rivals show too), plus a
   sound, a short vibration and a light screen shake when it is their own
   car (no shake with reduced motion).
+- **Matchmaking.** Find race fills a public room to `matchSize` (4;
+  `MP_MATCH_SIZE`), then everyone has `acceptMs` (15 s) to accept
+  (`accept_match` / `decline_match`); the countdown starts only when all
+  have. Declining, cancelling or not answering removes that player, and
+  the rest keep searching (`matchmaking_resumed`); the next full room
+  asks everyone again. A full room asking for accepts takes no one new.
 - **State.** Rooms, matchmaking and races live in server memory (single
   instance); finished races go to the `Race` collection and signed-in
   players' `Player.multiplayer` stats. Never store per-tick positions.
@@ -602,7 +608,8 @@ and offline behavior with `npm run build` then `npm run preview`.
 
 To try multiplayer locally, start `api-memory` and `client-online`,
 then open the game in two tabs (each tab is its own player). Set
-`MP_MIN_PLAYERS=1` in `server/.env` to race alone.
+`MP_MIN_PLAYERS=1` (private rooms) and `MP_MATCH_SIZE=1` (Find race)
+in `server/.env` to race alone.
 
 Playwright runs every test on five device profiles (desktop, phone
 portrait and landscape, small phone, tablet). Stop any server already on

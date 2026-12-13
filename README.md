@@ -59,9 +59,11 @@ The game never needs the network. When the client is built with
 With `VITE_API_URL` set, the menu also offers **Multiplayer**: real-time
 races for up to 4 players (one per lane), as guests or signed in.
 
-- **Find race**: public matchmaking. Once enough racers are found
-  (`MP_MIN_PLAYERS`, default 2), the race starts after a few seconds;
-  alone for a minute, the search times out.
+- **Find race**: public matchmaking. Once 4 racers are found
+  (`MP_MATCH_SIZE`), each has 15 seconds to **Accept** the race, and it
+  starts when all of them have. Anyone who declines or does not answer
+  leaves the search; the others keep searching. Without a match for two
+  minutes, the search times out.
 - **Create private room**: get a 6-character code to copy or share (the
   share link opens the join screen). The creator is the host: they can
   remove players and start once everyone is ready.

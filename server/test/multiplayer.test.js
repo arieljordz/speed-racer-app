@@ -18,7 +18,9 @@ async function startMp(overrides = {}) {
     multiplayer: {
       ...base.multiplayer,
       countdownMs: 100,
-      matchFillMs: 100,
+      // Two-player matches keep most tests short; one test uses the real size.
+      matchSize: 2,
+      acceptMs: 400,
       matchTimeoutMs: 300,
       reconnectGraceMs: 300,
       snapshotMs: 20,
@@ -234,17 +236,98 @@ describe('racing', () => {
   })
 })
 
+/** Two players searching until the accept popup appears for both. */
+async function matched() {
+  const a = await connect({ name: 'A' })
+  const b = await connect({ name: 'B' })
+  const found = [next(a, 'matchmaking_found'), next(b, 'matchmaking_found')]
+  await call(a, 'find_match', { racerId: 'classic' })
+  const res = await call(b, 'find_match', {})
+  expect(res.room.isPublic).toBe(true)
+  const [fa, fb] = await Promise.all(found)
+  return { a, b, fa, fb }
+}
+
 describe('matchmaking', () => {
-  it('matches players into one public race', async () => {
-    const a = await connect()
-    const b = await connect()
-    const foundA = next(a, 'matchmaking_found')
-    await call(a, 'find_match', { racerId: 'classic' })
-    const res = await call(b, 'find_match', {})
-    expect(res.room.isPublic).toBe(true)
-    await foundA
-    const [ca, cb] = await Promise.all([next(a, 'race_countdown'), next(b, 'race_countdown')])
+  it('starts the race only once everyone accepts', async () => {
+    const { a, b, fa } = await matched()
+    expect(fa).toMatchObject({ accepted: 0, needed: 2, youAccepted: false, acceptMs: 400 })
+    expect(fa.deadline).toBeGreaterThan(Date.now() - 1000)
+
+    // One accept: everyone sees the count, nobody races yet.
+    const update = until(b, 'matchmaking_found', (d) => d.accepted === 1)
+    expect((await call(a, 'accept_match')).ok).toBe(true)
+    expect(await update).toMatchObject({ accepted: 1, youAccepted: false })
+    expect(mp.rooms.get(mp.players.get(a.you.id).roomCode).status).toBe('lobby')
+
+    const countdowns = [next(a, 'race_countdown'), next(b, 'race_countdown')]
+    await call(b, 'accept_match')
+    const [ca, cb] = await Promise.all(countdowns)
     expect(ca.raceId).toBe(cb.raceId)
+  })
+
+  it('needs four players by default', async () => {
+    await mp.close()
+    await startMp({ matchSize: 4 })
+    const players = await Promise.all([1, 2, 3, 4].map(() => connect()))
+    let found = 0
+    for (const p of players) p.on('matchmaking_found', () => found++)
+    for (const p of players.slice(0, 3)) await call(p, 'find_match', {})
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(found).toBe(0)
+    const all = players.map((p) => next(p, 'matchmaking_found'))
+    await call(players[3], 'find_match', {})
+    expect((await Promise.all(all)).every((d) => d.needed === 4)).toBe(true)
+  })
+
+  it('drops a player who declines; the others keep searching', async () => {
+    const { a, b } = await matched()
+    await call(a, 'accept_match')
+    const resumed = next(a, 'matchmaking_resumed')
+    expect((await call(b, 'decline_match')).ok).toBe(true)
+    expect(await resumed).toMatchObject({ message: expect.stringContaining('Still searching') })
+    expect(mp.players.get(b.you.id).roomCode).toBeNull()
+    const code = mp.players.get(a.you.id).roomCode
+    expect(code).not.toBeNull()
+
+    // A new player fills the room: a fresh accept phase, accepts reset.
+    const c = await connect({ name: 'C' })
+    const again = next(a, 'matchmaking_found')
+    const res = await call(c, 'find_match', {})
+    expect(res.room.code).toBe(code)
+    expect(await again).toMatchObject({ accepted: 0, youAccepted: false })
+  })
+
+  it('drops players who do not accept in time', async () => {
+    const { a, b } = await matched()
+    await call(a, 'accept_match')
+    const missed = next(b, 'matchmaking_timeout', 2000)
+    const resumed = next(a, 'matchmaking_resumed', 2000)
+    expect((await missed).message).toMatch(/in time/)
+    await resumed
+    expect(mp.players.get(b.you.id).roomCode).toBeNull()
+    expect(mp.players.get(a.you.id).roomCode).not.toBeNull()
+  })
+
+  it('shows the popup again to a player who reconnects in time', async () => {
+    const { a, b, fb } = await matched()
+    b.disconnect()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const again = connectClient(url, { auth: { playerToken: b.token }, transports: ['websocket'], reconnection: false })
+    clients.push(again)
+    const found = await next(again, 'matchmaking_found')
+    expect(found).toMatchObject({ deadline: fb.deadline, youAccepted: false })
+    const countdown = next(a, 'race_countdown')
+    await call(a, 'accept_match')
+    await call(again, 'accept_match')
+    await countdown
+  })
+
+  it('rejects accepting or declining with no match waiting', async () => {
+    const a = await connect()
+    expect(await call(a, 'accept_match')).toMatchObject({ ok: false, error: 'no_match' })
+    await call(a, 'find_match', {})
+    expect(await call(a, 'decline_match')).toMatchObject({ ok: false, error: 'no_match' })
   })
 
   it('times out when nobody else is searching, and can be cancelled', async () => {
@@ -260,6 +343,8 @@ describe('matchmaking', () => {
   })
 
   it('never puts players in a full or racing public room', async () => {
+    await mp.close()
+    await startMp({ matchSize: 4 })
     const players = await Promise.all([1, 2, 3, 4, 5].map(() => connect()))
     for (const p of players.slice(0, 4)) await call(p, 'find_match', {})
     const res = await call(players[4], 'find_match', {})
