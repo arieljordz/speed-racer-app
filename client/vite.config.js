@@ -55,8 +55,8 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'Retro Racing',
-        short_name: 'Retro Racing',
+        name: 'Speed Racer',
+        short_name: 'Speed Racer',
         description: 'A pixel-art arcade lane racer. Dodge traffic, go faster, beat your best.',
         lang: 'en',
         start_url: '/',

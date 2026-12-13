@@ -66,7 +66,7 @@ export function Lobby({ mp, onGarage }) {
   }
   const share = () =>
     navigator
-      .share({ title: 'Retro Racing', text: `Race me in Retro Racing! Room code: ${room.code}`, url: roomLink(room.code) })
+      .share({ title: 'Speed Racer', text: `Race me in Speed Racer! Room code: ${room.code}`, url: roomLink(room.code) })
       .catch(() => {})
 
   const waitingFor = room.players.filter((p) => !p.isHost && (!p.ready || !p.connected)).length

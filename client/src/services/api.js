@@ -1,4 +1,4 @@
-// Client for the Retro Racing API. Online features are optional: when
+// Client for the Speed Racer API. Online features are optional: when
 // VITE_API_URL is not set, isConfigured is false and the game stays fully
 // local.
 

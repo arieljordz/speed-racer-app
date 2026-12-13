@@ -24,8 +24,8 @@ test('serves a valid web app manifest with installable icons', async ({ page, re
   expect(response.ok()).toBe(true)
   const manifest = await response.json()
   expect(manifest).toMatchObject({
-    name: 'Retro Racing',
-    short_name: 'Retro Racing',
+    name: 'Speed Racer',
+    short_name: 'Speed Racer',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
@@ -59,7 +59,7 @@ test('launches and plays offline after the first visit', async ({ page, context 
 
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: /retro\s*racing/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /speed\s*racer/i })).toBeVisible()
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()

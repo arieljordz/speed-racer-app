@@ -19,8 +19,8 @@ export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, o
         className={`screen-title text-[clamp(1.5rem,14cqw,2.75rem)] leading-[1.05] [@media(max-height:420px)]:text-xl`}
       >
         {/* Two lines normally; one line on short screens to make room. */}
-        Retro <br className={`[@media(max-height:420px)]:hidden`} />
-        Racing
+        Speed <br className={`[@media(max-height:420px)]:hidden`} />
+        Racer
       </h1>
 
       {bestScore > 0 && (

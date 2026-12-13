@@ -1,4 +1,4 @@
-# Retro Racing
+# Speed Racer
 
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
 Dodge traffic across four lanes; the road keeps getting faster.
@@ -19,7 +19,7 @@ the live site.
 
 ## Install and offline play
 
-Retro Racing is a Progressive Web App. After the first visit the whole
+Speed Racer is a Progressive Web App. After the first visit the whole
 game is cached, and a "Ready to play offline" notice appears.
 
 - **Desktop Chrome or Edge:** use the install icon in the address bar.

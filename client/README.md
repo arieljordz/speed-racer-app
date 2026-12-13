@@ -1,4 +1,4 @@
-# Retro Racing — client
+# Speed Racer — client
 
 React + Vite front end and Canvas game engine. See the
 [project README](../README.md) and [CLAUDE.md](../CLAUDE.md).

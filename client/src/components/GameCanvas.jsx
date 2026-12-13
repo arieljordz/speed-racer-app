@@ -55,7 +55,7 @@ export function GameCanvas({ engine, children }) {
         <canvas
           ref={canvasRef}
           className="block h-full w-full"
-          aria-label="Retro Racing game area"
+          aria-label="Speed Racer game area"
           role="img"
         />
         {children}

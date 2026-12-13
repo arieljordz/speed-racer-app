@@ -1,4 +1,4 @@
-# CLAUDE.md — Retro Racing
+# CLAUDE.md — Speed Racer
 
 This file defines the project conventions and implementation
 requirements for Claude Code. Follow it whenever working in this
@@ -6,7 +6,7 @@ repository.
 
 ## 1. Project overview
 
-Build **Retro Racing**, a responsive, installable Progressive Web App
+Build **Speed Racer**, a responsive, installable Progressive Web App
 (PWA) inspired by classic handheld brick-game racing games.
 
 The game is a 2D, top-down, cartoon-style arcade racer:
@@ -450,7 +450,10 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
 For guest mode, store settings and best score in `localStorage` under a
 versioned key (for example `retro-racing:v1`). Handle missing, invalid,
 or outdated stored data safely, and fall back to defaults when storage
-is unavailable.
+is unavailable. The game was renamed from Retro Racing to Speed Racer;
+storage keys keep the `retro-racing:` prefix on purpose, because
+renaming them would wipe every player's saved progress. Package, database
+and deployment names also keep the old name.
 
 ## 9. Visual and interaction direction
 

@@ -1,4 +1,4 @@
-# Deploying Retro Racing
+# Deploying Speed Racer
 
 Three free-tier services, set up in this order:
 

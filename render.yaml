@@ -1,4 +1,4 @@
-# Render Blueprint for the Retro Racing API.
+# Render Blueprint for the Speed Racer API.
 # Render > New > Blueprint, then pick this repository. Values marked
 # sync: false are asked for during setup and never stored in git.
 services:

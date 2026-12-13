@@ -22,7 +22,7 @@ export async function startServer(config = loadConfig()) {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   const multiplayer = attachMultiplayer(server, config)
-  console.log(`Retro Racing API listening on port ${config.port} (${config.nodeEnv})`)
+  console.log(`Speed Racer API listening on port ${config.port} (${config.nodeEnv})`)
 
   return async function stop() {
     await multiplayer.close()

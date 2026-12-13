@@ -5,7 +5,7 @@ const hudScore = async (page) => Number(await page.getByTestId('hud-score').inne
 test.describe('gameplay', () => {
   test('starts a run from the main menu and scores points', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: /retro\s*racing/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /speed\s*racer/i })).toBeVisible()
     await page.getByRole('button', { name: 'Play', exact: true }).click()
 
     await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
