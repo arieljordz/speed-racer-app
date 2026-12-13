@@ -144,9 +144,9 @@ sign-up, score and read endpoints, and JWT bearer tokens.
 Online races cannot be paused; the ✕ button leaves the race.
 
 Accelerating raises the score per meter up to ×2 and braking lowers it to
-×0.5 (shown as Bonus in the HUD). Speed controls can be turned off in
-Settings for lane-only play; they are always on in online races, where
-going faster gets you to the finish sooner.
+×0.5 (shown as Bonus in the HUD). In online races going faster gets you
+to the finish sooner. On touch screens the controls appear only during a
+race.
 
 ## Project layout
 

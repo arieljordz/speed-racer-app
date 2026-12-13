@@ -10,13 +10,6 @@ export function SettingsPanel({ settings, onChange, canVibrate, onBack }) {
         <li>
           <Toggle label="Music" checked={settings.music} onChange={(v) => onChange('music', v)} />
         </li>
-        <li>
-          <Toggle
-            label="Speed controls"
-            checked={settings.speedControls}
-            onChange={(v) => onChange('speedControls', v)}
-          />
-        </li>
         {canVibrate && (
           <li>
             <Toggle label="Vibration" checked={settings.vibration} onChange={(v) => onChange('vibration', v)} />

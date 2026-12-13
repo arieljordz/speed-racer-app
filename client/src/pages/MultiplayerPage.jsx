@@ -162,7 +162,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
   }
 
   return (
-    <main className="game-layout" data-touch={isTouch ? '' : undefined} data-pedals="">
+    <main className="game-layout" data-touch={isTouch ? '' : undefined}>
       <GameCanvas engine={engine}>
         {racing && (
           <>
@@ -199,7 +199,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
           ))}
         </ul>
       </GameCanvas>
-      {isTouch && <MobileControls input={engine.input} pedals />}
+      {isTouch && <MobileControls input={engine.input} active={racing && !hud.finished && !mp.results} />}
     </main>
   )
 }

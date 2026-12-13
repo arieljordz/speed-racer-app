@@ -134,9 +134,12 @@ Movement is **lane-based**:
 Controls:
 
 - Desktop: Left/Right arrow keys and A/D keys.
-- Mobile/tablet: visible on-screen Left and Right controls.
-- Speed controls (Settings toggle, on by default; always on in
-  multiplayer): hold Up/W to accelerate and Down/S to brake around the
+- Mobile/tablet: on-screen Left and Right controls, shown only during a
+  race (a Classic run, paused included, or a multiplayer countdown and
+  race until you finish). Outside a race they are hidden but keep their
+  space, so the game area never resizes.
+- Speed controls (always on, in Classic and multiplayer; there is no
+  setting): hold Up/W to accelerate and Down/S to brake around the
   automatic cruise speed, or the on-screen GAS and BRAKE buttons. The
   speed eases back to cruise on release; brake wins if both are held;
   pedals never repeat. Portrait touch layout is one row

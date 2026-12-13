@@ -111,8 +111,11 @@ body {
 }
 
 /*
- * Layout: the game fills the space; touch controls sit below it in
- * portrait and on either side of it in landscape.
+ * Layout: the game fills the space. On touch screens the controls sit
+ * around it: steering for the left thumb, pedals for the right. Portrait:
+ * one row [◀][▶][BRAKE][GAS] below the game. Landscape: ◀ ▶ side by side
+ * on the left, GAS above BRAKE on the right. Their space stays reserved
+ * when they are hidden (outside a race), so the game never resizes.
  */
 .game-layout {
   display: grid;
@@ -124,35 +127,15 @@ body {
 }
 
 .game-layout[data-touch] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) 5.5rem;
-  grid-template-areas:
-    'game game'
-    'left right';
-}
-
-@media (orientation: landscape) {
-  .game-layout[data-touch] {
-    grid-template-columns: minmax(5.5rem, 1fr) auto minmax(5.5rem, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'left game right';
-  }
-}
-
-/*
- * With speed controls: steering for the left thumb, pedals for the right.
- * Portrait: one row [◀][▶][BRAKE][GAS]. Landscape: ◀ ▶ side by side on the
- * left, GAS above BRAKE on the right.
- */
-.game-layout[data-touch][data-pedals] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) 5.5rem;
   grid-template-areas:
     'game game game game'
     'left right brake gas';
 }
 
 @media (orientation: landscape) {
-  .game-layout[data-touch][data-pedals] {
+  .game-layout[data-touch] {
     grid-template-columns: minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) auto minmax(5.5rem, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:

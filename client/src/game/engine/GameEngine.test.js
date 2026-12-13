@@ -366,9 +366,8 @@ describe('visual motion', () => {
 
 describe('accelerate and brake', () => {
   const loopOptions = { requestFrame: () => 1, cancelFrame: () => {} }
-  const run = (pedal, seconds, { enabled = true } = {}) => {
+  const run = (pedal, seconds) => {
     const engine = new GameEngine({ random: () => 0.99, loopOptions })
-    engine.setSpeedControls(enabled)
     engine.start()
     if (pedal) engine.input.press(pedal, 'keyboard')
     for (let i = 0; i < seconds * 60 && engine.state === GAME_STATE.running; i++) engine.update(1 / 60)
@@ -402,12 +401,6 @@ describe('accelerate and brake', () => {
     engine.input.release('gas', 'keyboard')
     for (let i = 0; i < 60; i++) engine.update(1 / 60)
     expect(engine.speedControl.factor).toBe(1)
-  })
-
-  it('ignores the pedals when speed controls are off', () => {
-    const engine = run('gas', 2, { enabled: false })
-    expect(engine.speed).toBe(engine.difficulty.speed)
-    expect(engine.multiplier).toBe(1)
   })
 
   it('reports the multiplier to the HUD', () => {

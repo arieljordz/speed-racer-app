@@ -84,10 +84,6 @@ export function GamePage({ onMultiplayer }) {
     engine.setRacer(racer.id)
   }, [engine, racer.id])
 
-  useEffect(() => {
-    engine.setSpeedControls(settings.speedControls)
-  }, [engine, settings.speedControls])
-
   // Keep the audio service in step with settings and the game state.
   useEffect(() => {
     audio.setSfxEnabled(settings.sound)
@@ -136,6 +132,8 @@ export function GamePage({ onMultiplayer }) {
   }
 
   const showHud = gameState !== GAME_STATE.ready
+  // Touch controls show only during a run (paused and the crash included).
+  const inRun = gameState === GAME_STATE.running || gameState === GAME_STATE.paused || gameState === GAME_STATE.crashing
   const settingsPanel = (
     <SettingsPanel settings={settings} onChange={setSetting} canVibrate={canVibrate} onBack={closePanel} />
   )
@@ -154,7 +152,7 @@ export function GamePage({ onMultiplayer }) {
         />
       )
     else if (activePanel === PANEL.howToPlay) overlay = (
-        <HowToPlay isTouch={isTouch} speedControls={settings.speedControls} multiplayer={Boolean(onMultiplayer)} onBack={closePanel} />
+        <HowToPlay isTouch={isTouch} multiplayer={Boolean(onMultiplayer)} onBack={closePanel} />
       )
     else if (activePanel === PANEL.highScores)
       overlay = <HighScores topScores={scores.topScores} api={api} session={account.session} onBack={closePanel} />
@@ -213,7 +211,6 @@ export function GamePage({ onMultiplayer }) {
     <main
       className="game-layout"
       data-touch={isTouch ? '' : undefined}
-      data-pedals={settings.speedControls ? '' : undefined}
     >
       <GameCanvas engine={engine}>
         {showHud && (
@@ -222,7 +219,7 @@ export function GamePage({ onMultiplayer }) {
             best={scores.bestScore}
             speed={hud.speed}
             carsPassed={hud.carsPassed}
-            multiplier={settings.speedControls ? (hud.multiplier ?? 1) : undefined}
+            multiplier={hud.multiplier ?? 1}
             showPause={gameState === GAME_STATE.running}
             onPause={() => engine.pause()}
           />
@@ -237,7 +234,7 @@ export function GamePage({ onMultiplayer }) {
           </div>
         )}
       </GameCanvas>
-      {isTouch && <MobileControls input={engine.input} pedals={settings.speedControls} />}
+      {isTouch && <MobileControls input={engine.input} active={inRun && !activePanel} />}
     </main>
   )
 }

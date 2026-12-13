@@ -114,6 +114,7 @@ test.describe('menus and settings', () => {
 test.describe('controls by device', () => {
   test('shows touch controls only on touch devices', async ({ page, isMobile }) => {
     await page.goto('/')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
     const left = page.getByRole('button', { name: 'Move left' })
     if (isMobile) await expect(left).toBeVisible()
     else await expect(left).toHaveCount(0)
@@ -142,15 +143,21 @@ test.describe('controls by device', () => {
     await expect(bonus).toHaveText('x1.0')
   })
 
-  test('hides the pedals when speed controls are off', async ({ page, isMobile }) => {
+  test('shows touch controls only during a run', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch controls only appear on touch devices')
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings' }).click()
-    await page.getByRole('switch', { name: 'Speed controls' }).click()
-    await page.getByRole('button', { name: 'Back' }).click()
+    const controls = ['Move left', 'Move right', 'Brake', 'Accelerate']
+    for (const name of controls) await expect(page.getByRole('button', { name })).toHaveCount(0)
+
     await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Accelerate' })).toHaveCount(0)
-    await expect(page.getByText(/^x\d\.\d$/)).toHaveCount(0)
-    if (isMobile) await expect(page.getByRole('button', { name: 'Move left' })).toBeVisible()
+    for (const name of controls) await expect(page.getByRole('button', { name })).toBeVisible()
+
+    // Still there while paused, gone in the Settings panel.
+    await page.getByRole('button', { name: 'Pause game' }).click()
+    await expect(page.getByRole('button', { name: 'Move left' })).toBeVisible()
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByRole('button', { name: 'Move left' })).toHaveCount(0)
+    await expect(page.getByRole('switch', { name: 'Speed controls' })).toHaveCount(0)
   })
 
   test('does not scroll the page', async ({ page }) => {

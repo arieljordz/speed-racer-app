@@ -72,10 +72,8 @@ export class GameEngine {
     this.exhaustTimer = 0
     this.exhaustSide = 1
     this.difficulty = new DifficultyManager()
-    // Accelerate/brake around the difficulty's cruise speed. When the
-    // setting is off the pedals are ignored and the car always cruises.
+    // Accelerate/brake around the difficulty's cruise speed.
     this.speedControl = new SpeedControl()
-    this.speedControlsEnabled = true
     this.speed = DIFFICULTY.startSpeed
     this.multiplier = 1
     this.braking = false
@@ -126,12 +124,6 @@ export class GameEngine {
     this.racer = getRacer(racerId)
     this.spawner.setExcludedColors(this.racer.trafficAvoid)
     this.render(1)
-  }
-
-  /** Turns the accelerate/brake pedals on or off (a player setting). */
-  setSpeedControls(enabled) {
-    this.speedControlsEnabled = enabled
-    if (!enabled) this.braking = false
   }
 
   /** Turns screen shake off for players who prefer reduced motion. */
@@ -244,7 +236,7 @@ export class GameEngine {
 
     this.difficulty.update(this.distanceMeters)
     const cruise = this.difficulty.speed
-    const pedal = this.speedControlsEnabled ? this.input.pedal : 0
+    const pedal = this.input.pedal
     this.braking = pedal < 0
     this.speedControl.update(dt, pedal)
     this.speed = this.speedControl.speedFor(cruise)
