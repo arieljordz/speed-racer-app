@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react'
+import { WORLD } from '../../game/config/gameConfig.js'
 import { getRacer } from '../../game/config/racers.js'
 import { Speedometer } from '../GameHUD.jsx'
 import { CloseIcon, FlagIcon } from '../icons.jsx'
@@ -9,13 +11,36 @@ import { useServerCountdown } from './useServerCountdown.js'
  * bar with a dot for each racer, and the speedometer bottom-left. Values
  * arrive throttled (engine HUD at 10 Hz, leaderboard at 4 Hz), never per
  * frame. Below 280px wide (small or landscape phones) the top row tightens so the
- * leave button still fits.
+ * leave button still fits. `onDialArea` is told which corner of the game
+ * the speedometer covers (world units), whenever that changes.
  */
-export function RaceHUD({ hud, standings, youId, connectionStatus, onLeave }) {
+export function RaceHUD({ hud, standings, youId, connectionStatus, onLeave, onDialArea }) {
   const myStanding = standings.find((s) => s.id === youId)
   const place = hud.finished ? myStanding?.place : hud.place
+  const hudRef = useRef(null)
+  const dialRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!onDialArea) return undefined
+    const measure = () => {
+      // The HUD covers the game area exactly.
+      const game = hudRef.current.getBoundingClientRect()
+      const dial = dialRef.current.getBoundingClientRect()
+      if (!game.width) return
+      const scale = WORLD.width / game.width
+      onDialArea({ right: (dial.right - game.left) * scale, top: (dial.top - game.top) * scale })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(hudRef.current)
+    measure()
+    return () => {
+      observer.disconnect()
+      onDialArea(null)
+    }
+  }, [onDialArea])
+
   return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 pb-1.5 leading-none @max-[280px]:px-1 whitespace-nowrap text-white select-none">
+    <div ref={hudRef} className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 pb-1.5 leading-none @max-[280px]:px-1 whitespace-nowrap text-white select-none">
       <div className="flex flex-col gap-2.5">
         <div className="flex items-start justify-between gap-2 @max-[280px]:gap-1">
           <div className="hud-chip flex items-baseline gap-1 px-2.5 py-2 @max-[280px]:gap-0.5 @max-[280px]:px-1.5" role="group" aria-label="Position">
@@ -41,7 +66,7 @@ export function RaceHUD({ hud, standings, youId, connectionStatus, onLeave }) {
           </span>
         )}
       </div>
-      <div className="flex items-end">
+      <div ref={dialRef} className="flex w-fit items-end">
         <Speedometer speed={hud.speed} />
       </div>
     </div>

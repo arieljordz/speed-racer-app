@@ -21,6 +21,8 @@ const CLIENT_REWIND_TICKS = 180
 // Most bump bursts shown at once.
 const MAX_BUMP_EFFECTS = 6
 const LABEL_LINE = 7
+// Half the width of an off-screen marker, with a little air.
+const MARKER_HALF = 5
 
 export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', bump: 'bump', finish: 'finish' }
 
@@ -62,6 +64,7 @@ export class MultiplayerEngine {
     this.reducedMotion = false
     this.ctx = null
     this.view = null
+    this.dial = null
     this.road = new Road()
     // There is no pausing an online race; Space/Escape do nothing here.
     this.input = new InputHandler({ onPause: () => {} })
@@ -85,6 +88,14 @@ export class MultiplayerEngine {
   setView(view) {
     this.view = view
     this.render()
+  }
+
+  /**
+   * The corner the speedometer covers, from the bottom left of the game:
+   * its right and top edges in world units. Names keep out of it.
+   */
+  setDialArea(dial) {
+    this.dial = dial
   }
 
   setReducedMotion(reducedMotion) {
@@ -555,7 +566,8 @@ export class MultiplayerEngine {
    * Names of the rivals last placed, and a marker at the edge for those off
    * screen, saying who is ahead or behind. `locate(rival)` gives where the
    * name (or the marker) goes. A name that would run into another one
-   * (cars side by side) moves up a line.
+   * (cars side by side) moves up a line; one that would be under the
+   * speedometer moves to its right.
    */
   drawRivalLabels(ctx, locate) {
     ctx.save()
@@ -563,8 +575,12 @@ export class MultiplayerEngine {
     ctx.textAlign = 'center'
     ctx.lineJoin = 'round'
     const names = []
-    const nameAt = (rival, x, top) => {
+    const { dial } = this
+    // Text hangs up to 2 units below its baseline.
+    const clearOfDial = (x, y, half) => (dial && y + 2 > dial.top ? Math.max(x, dial.right + half) : x)
+    const nameAt = (rival, carX, top) => {
       const half = ctx.measureText(rival.name).width / 2 + 1
+      const x = clearOfDial(carX, top, half)
       let y = top
       let hit
       // The small margin keeps rounding from counting a full line as a hit.
@@ -574,11 +590,12 @@ export class MultiplayerEngine {
       this.label(ctx, rival.name, x, y)
     }
     for (const rival of this.race.placedRivals) {
-      const { x, y } = locate(rival)
+      const { x: carX, y } = locate(rival)
       if (!rival.offScreen) {
-        nameAt(rival, x, y)
+        nameAt(rival, carX, y)
         continue
       }
+      const x = clearOfDial(carX, y, MARKER_HALF)
       const tip = rival.ahead ? -3 : 3
       ctx.globalAlpha = 0.9
       ctx.fillStyle = rival.racer.colors.body

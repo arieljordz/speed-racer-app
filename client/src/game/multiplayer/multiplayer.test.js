@@ -164,6 +164,26 @@ describe('MultiplayerEngine', () => {
     expect(drawn).toEqual({ a: 100, b: 93, c: 100 })
   })
 
+  it('keeps names and markers out from under the speedometer', () => {
+    const { engine, info } = makeEngine()
+    engine.startRace(info, 'me')
+    engine.setDialArea({ right: 50, top: 300 })
+    const racer = { colors: { body: '#fff' } }
+    const rival = (id, x, y, offScreen) => ({ id, name: id, racer, x, y, offScreen, ahead: false })
+    // Behind on the left, behind on the right, and on the road above the dial.
+    engine.race.placedRivals.push(rival('left', 20, 316, true), rival('right', 150, 316, true), rival('road', 20, 200, false))
+    const drawn = {}
+    const markers = []
+    const nothing = () => {}
+    const ctx = { save: nothing, restore: nothing, strokeText: nothing, beginPath: nothing, lineTo: nothing, closePath: nothing, fill: nothing }
+    ctx.measureText = () => ({ width: 30 })
+    ctx.moveTo = (x) => markers.push(x)
+    ctx.fillText = (text, x) => (drawn[text] = x)
+    engine.drawRivalLabels(ctx, ({ x, y }) => ({ x, y }))
+    expect(drawn).toEqual({ left: 66, right: 150, road: 20 })
+    expect(markers).toEqual([55, 150])
+  })
+
   it('shakes the screen when we are bumped, unless motion is reduced', () => {
     const bumpedState = () => {
       const server = new RacerTimeline(77, { lane: 0 })

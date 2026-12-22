@@ -47,6 +47,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
       }),
   )
   const serverNow = useCallback(() => client.serverNow(), [client])
+  const setDialArea = useCallback((area) => engine.setDialArea(area), [engine])
   const [audio] = useState(() => new AudioService())
   const [settings] = useSettings()
   const [hud, setHud] = useState(EMPTY_HUD)
@@ -191,6 +192,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
               youId={mp.you?.id}
               connectionStatus={mp.connection.status}
               onLeave={leaveRace}
+              onDialArea={setDialArea}
             />
             <RaceCountdown startAt={mp.race.startAt} serverNow={serverNow} />
           </>

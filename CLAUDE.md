@@ -223,7 +223,8 @@ same in 2D and 3D. Settings are in `RENDER3D` in `gameConfig.js`.
   (rivals, names, finish line, bumps). `GameCanvas` picks one with its
   `view` prop. `MultiplayerEngine` works out where rivals, names and
   bursts go for both renderers (`placeRivals`, `drawRivalLabels`,
-  `drawBumps`), so change them there.
+  `drawBumps`), so change them there. `RaceHUD` measures the speedometer
+  and passes its corner to `setDialArea`, so names stay clear of it.
 - `GarageView` turns the racer on a platform (still with reduced motion)
   and makes the main menu's small picture. Each has its own WebGL context,
   given back on close: browsers allow only a few at once.
