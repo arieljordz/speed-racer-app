@@ -26,8 +26,15 @@
   --color-stop: #ff5a5f;
   --color-muted: #a9b0dd;
 
+  /* Molded-plastic HUD: lit top edge and shaded side of a navy panel, and
+     the side faces of the extruded numbers. */
+  --color-panel-lit: #5a66b8;
+  --color-panel-side: #0c0f29;
+  --color-primary-side: #b5780c;
+  --color-white-side: #6c75ad;
+
   --animate-panel-in: panel-in 180ms ease-out;
-  --animate-bump: bump 260ms ease-out;
+  --animate-hud-pop: hud-pop 260ms ease-out;
   --animate-ribbon: ribbon 1.2s ease-in-out infinite;
 }
 
@@ -38,9 +45,10 @@
   }
 }
 
-@keyframes bump {
+/* HUD numbers jump toward the player. */
+@keyframes hud-pop {
   40% {
-    transform: scale(1.18);
+    transform: perspective(240px) translateZ(44px) rotateX(-14deg);
   }
 }
 
@@ -231,10 +239,107 @@ body {
     box-shadow: 0 4px 0 var(--color-ink);
   }
 
-  /* Semi-transparent HUD chip over the road. */
+  /*
+   * HUD pieces: solid molded plastic with a lit top edge, a gloss band and
+   * a thick side face below. Solid on purpose; see-through panels look flat.
+   */
   .hud-chip {
-    @apply rounded-xl border-2 border-ink/80 bg-panel/80 text-white;
-    box-shadow: 0 2px 0 rgb(7 9 24 / 0.8);
+    @apply rounded-xl border-2 border-ink text-white;
+    background: linear-gradient(to bottom, var(--color-panel-hover), var(--color-panel-raised) 45%, var(--color-panel) 46%);
+    box-shadow:
+      inset 0 2px 0 var(--color-panel-lit),
+      inset 0 -2px 0 var(--color-panel-side),
+      0 3px 0 var(--color-panel-side),
+      0 5px 0 var(--color-ink);
+  }
+
+  /* icon-button in the same plastic; it sinks onto its side face. */
+  .hud-button {
+    @apply btn size-12 p-0 text-white;
+    background: linear-gradient(to bottom, var(--color-panel-hover), var(--color-panel-raised) 45%, var(--color-panel) 46%);
+    box-shadow:
+      inset 0 2px 0 var(--color-panel-lit),
+      0 3px 0 var(--color-panel-side),
+      0 5px 0 var(--color-ink);
+
+    &:hover {
+      filter: brightness(1.15);
+    }
+
+    &:active {
+      box-shadow:
+        inset 0 2px 0 var(--color-panel-side),
+        0 1px 0 var(--color-ink);
+    }
+  }
+
+  .hud-button > svg {
+    @apply size-6;
+  }
+
+  /* Extruded number: solid side faces, then an ink base. Big text only;
+     it blurs small labels. Set --extrude to the side color. */
+  .hud-number {
+    @apply font-display tabular-nums;
+    text-shadow:
+      0 1px 0 var(--extrude, var(--color-primary-side)),
+      0 2px 0 var(--extrude, var(--color-primary-side)),
+      0 3px 0 var(--color-ink);
+  }
+
+  /* Score multiplier: a key that stands up for a bonus and is pushed in
+     for a penalty (data-level: bonus, normal, penalty). */
+  .hud-badge {
+    @apply rounded-xl border-2 border-ink bg-panel-raised text-white;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.3),
+      0 3px 0 var(--color-ink);
+
+    &[data-level='bonus'] {
+      @apply bg-go text-ink;
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 2px 0 rgb(255 255 255 / 0.6),
+        0 5px 0 var(--color-ink);
+    }
+
+    &[data-level='penalty'] {
+      @apply bg-stop text-ink;
+      transform: translateY(2px);
+      box-shadow:
+        inset 0 3px 0 rgb(7 9 24 / 0.45),
+        0 1px 0 var(--color-ink);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        transform 120ms ease-out,
+        box-shadow 120ms ease-out,
+        background-color 120ms;
+    }
+  }
+
+  /* Race track bar: a groove cut into the screen, with a glossy fill. */
+  .hud-groove {
+    @apply rounded-full border-2 border-ink bg-panel-side;
+    box-shadow:
+      inset 0 3px 0 var(--color-ink),
+      0 2px 0 var(--color-panel-lit);
+  }
+
+  .hud-groove-fill {
+    @apply rounded-full;
+    background: linear-gradient(to bottom, var(--color-primary-light) 35%, var(--color-primary) 36% 70%, var(--color-primary-side) 71%);
+  }
+
+  /* A racer on the track bar: a shiny ball in the color --bead. */
+  .hud-bead {
+    @apply rounded-full;
+    background:
+      radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.9) 0 14%, transparent 32%),
+      radial-gradient(circle at 40% 35%, transparent 45%, rgb(7 9 24 / 0.5)),
+      var(--bead, var(--color-primary));
+    box-shadow: 0 2px 0 var(--color-ink);
   }
 
   /* Screen titles: display font with a cartoon ink outline. */

@@ -497,8 +497,14 @@ Game art uses a smooth, cel-shaded cartoon style, like an animated show:
   icon library. Icon-only buttons always have an `aria-label`.
 - HUD: score and best top-left, pause top-right, speedometer (and the
   bonus multiplier) bottom-left below the car, so the road ahead stays
-  clear. The race HUD shows position, timer and a track bar with a dot
-  per racer.
+  clear. The race HUD shows position, timer and a track bar with a bead
+  per racer. HUD pieces look like solid molded plastic, made with CSS and
+  inline SVG only (no 3D library): `hud-chip`, `hud-button`,
+  `hud-number` (extruded; big numbers only), `hud-badge`, `hud-groove`
+  and `hud-bead` in `src/index.css`. The speed dial is wide and low to
+  fit below the car. Below 280px of game width the HUD tightens
+  (`@max-[280px]`) so the race's top row still fits. HUD motion (needle
+  easing, score pop, badge press) is off with reduced motion.
 - Clear start, pause, and game-over overlays.
 - Responsive menus and large touch targets everywhere (at least 48 × 48
   CSS pixels; the layout e2e test checks the main menu).
