@@ -156,6 +156,38 @@ export const MOTION = {
   leanDegrees: 6,
 }
 
+// The 3D view (game/render3d). Drawing only: the simulation never reads it.
+export const RENDER3D = {
+  camera: {
+    // Vertical field of view, and how steeply the near edge of the road is
+    // seen (degrees below the horizontal; 90 would be straight down).
+    fov: 42,
+    nearAngle: 68,
+    // World units visible either side of the road's centre at the near edge.
+    nearHalfWidth: 84,
+    // How far the camera draws back at top speed.
+    speedPullBack: 24,
+  },
+  // The camera sees past the point where traffic appears, so distance haze
+  // hides everything beyond fullY and clears by startY (world y).
+  haze: { color: '#d8f0f7', startY: 48, fullY: -4 },
+  // Distances from the kerb of the columns of trees, bushes and rocks.
+  sceneryColumns: [7, 30, 56, 84],
+  quality: {
+    // Share of full resolution; lowered one step at a time when frames
+    // average slower than slowFrameMs.
+    levels: [1, 0.8, 0.62, 0.5],
+    slowFrameMs: 20,
+    windowFrames: 60,
+    // Longer gaps are pauses, not slow frames.
+    maxFrameMs: 250,
+    // A step must cut the frame time by at least this share to be kept.
+    minGain: 0.08,
+  },
+  // Give up on a slow download after this long and play in 2D.
+  loadTimeoutMs: 10_000,
+}
+
 export const SCORE = {
   // Conversion used for the distance display and the score formula.
   unitsPerMeter: 8,

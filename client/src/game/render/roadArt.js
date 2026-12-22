@@ -53,7 +53,7 @@ function getTile(key, scale, width, height, paint) {
   return tile
 }
 
-function paintAsphalt(ctx, width) {
+export function paintAsphalt(ctx, width) {
   // Fill past the edges: at fractional scales the tile's last pixel row is
   // only partly inside ASPHALT_TILE and would otherwise show as a seam.
   ctx.fillStyle = COLORS.road
@@ -69,13 +69,14 @@ function paintAsphalt(ctx, width) {
   }
 }
 
-function paintGrass(ctx, width) {
+/** `count` is how many tufts and flowers to scatter over the tile. */
+export function paintGrass(ctx, width, count = 26) {
   ctx.fillStyle = COLORS.grass
   ctx.fillRect(0, 0, width + 1, GRASS_TILE + 1)
   ctx.fillStyle = COLORS.grassDark
   for (let y = 0; y < GRASS_TILE; y += GRASS_STRIPE * 2) ctx.fillRect(0, y, width, GRASS_STRIPE)
   // Grass tufts and flowers.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < count; i++) {
     const x = 1.5 + hash01(i * 5 + 11) * (width - 3)
     const y = 2 + hash01(i * 5 + 12) * (GRASS_TILE - 4)
     if (hash01(i * 5 + 13) < 0.55) {

@@ -7,12 +7,14 @@ import { Garage } from '../components/Garage.jsx'
 import { HighScores } from '../components/HighScores.jsx'
 import { HowToPlay } from '../components/HowToPlay.jsx'
 import { MainMenu } from '../components/MainMenu.jsx'
+import { LoadingRace } from '../components/LoadingRace.jsx'
 import { MobileControls } from '../components/MobileControls.jsx'
 import { PauseOverlay } from '../components/PauseOverlay.jsx'
 import { SettingsPanel } from '../components/SettingsPanel.jsx'
 import { UpdatePrompt } from '../components/UpdatePrompt.jsx'
 import { canShowPwaNotice } from '../pwa/updatePolicy.js'
 import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
+import { RENDERER_STATUS } from '../game/render/rendererStatus.js'
 import { useAccount } from '../hooks/useAccount.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
 import { useRacer } from '../hooks/useRacer.js'
@@ -39,6 +41,9 @@ export function GamePage({ onMultiplayer }) {
   // engine state it was opened in, so it disappears if the state changes
   // (e.g. the game is resumed with the keyboard).
   const [panel, setPanel] = useState(null)
+  const [renderer, setRenderer] = useState(RENDERER_STATUS.loading)
+  // Play was pressed before the 3D view was ready; start as soon as it is.
+  const [startWhenReady, setStartWhenReady] = useState(false)
   const isTouch = useIsTouchDevice()
   const reducedMotion = usePrefersReducedMotion()
   const account = useAccount(api)
@@ -120,6 +125,13 @@ export function GamePage({ onMultiplayer }) {
   const start = () => {
     audio.unlock()
     setPanel(null)
+    if (renderer === RENDERER_STATUS.loading) setStartWhenReady(true)
+    else engine.start()
+  }
+  const onRendererStatus = (status) => {
+    setRenderer(status)
+    if (status === RENDERER_STATUS.loading || !startWhenReady) return
+    setStartWhenReady(false)
     engine.start()
   }
   const resume = () => {
@@ -139,7 +151,8 @@ export function GamePage({ onMultiplayer }) {
   )
 
   let overlay = null
-  if (gameState === GAME_STATE.ready) {
+  if (startWhenReady) overlay = <LoadingRace />
+  else if (gameState === GAME_STATE.ready) {
     if (activePanel === PANEL.garage)
       overlay = (
         <Garage
@@ -214,7 +227,7 @@ export function GamePage({ onMultiplayer }) {
       data-strip={inRun ? '' : undefined}
       data-touch={isTouch ? '' : undefined}
     >
-      <GameCanvas engine={engine}>
+      <GameCanvas engine={engine} use3d onRendererStatus={onRendererStatus}>
         {showHud && (
           <GameHUD
             score={hud.score}

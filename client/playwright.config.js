@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4173
 
+// Headless Chromium draws WebGL on the CPU by default, which is far too slow
+// for the 3D view with several tests at once. Use the graphics card.
+const GPU_ARGS = ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])]
+
 // End-to-end tests run against the production build (`vite preview`),
 // because the service worker only exists in production builds.
 export default defineConfig({
@@ -15,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    launchOptions: { args: GPU_ARGS },
   },
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,

@@ -51,7 +51,9 @@ deliberate, documented alternative.
 - Vite
 - JavaScript (ES modules)
 - Tailwind CSS v4 (configured through the `@tailwindcss/vite` plugin)
-- HTML5 Canvas 2D for game rendering
+- Three.js for the 3D view of Classic mode (approved; lazy-loaded, about
+  145 KB gzipped), with HTML5 Canvas 2D as the automatic fallback and
+  for multiplayer and the Garage, which are still 2D
 - Vite PWA plugin (`vite-plugin-pwa`) for service worker, manifest, and
   offline caching
 
@@ -209,6 +211,27 @@ space at any (fractional) scale with image smoothing on. Cars, scenery
 and road textures are drawn once into cached images at the current
 pixel scale (`render/sprites.js`, `render/roadArt.js`) and redrawn only
 when the scale changes; keep per-frame path drawing to simple shapes.
+
+### 3D view (Classic)
+
+`client/src/game/render3d/` draws the engine in 3D. It only reads the
+engine (`engine.setView`), so speed, hitboxes and scoring are the same in
+2D and 3D. Settings are in `RENDER3D` in `gameConfig.js`.
+
+- `GameCanvas` stacks two canvases: WebGL below, and a 2D canvas on top
+  that carries flat effects ("+10", the crash burst) in 3D and the whole
+  game in 2D. `data-renderer` on its wrapper says which is in use.
+- 2D is used only if 3D cannot start, fails, takes over
+  `loadTimeoutMs` to load, or loses its graphics context (the run pauses,
+  and 3D returns when the context does). There is no setting for it, so
+  keep both renderers working.
+- The fixed, tilted camera (`camera.js`) sees past the point where
+  traffic spawns; distance haze hides cars until they are on the road.
+- Cars are built in code (`carShapes.js`) from the same `CAR_MODELS` data
+  as the 2D art. A new model needs an entry in `HEIGHTS` there too.
+- `QualityGovernor` lowers the 3D resolution when frames are slow.
+- Playwright draws with the graphics card (`playwright.config.js`); on a
+  machine without one the 3D tests are too slow and time out.
 
 ## 6. Game engine architecture
 

@@ -63,6 +63,7 @@ export class GameEngine {
 
     this.state = GAME_STATE.ready
     this.ctx = null
+    this.view = null
     this.player = new PlayerCar()
     this.road = new Road()
     this.enemies = Array.from({ length: ENEMY.poolSize }, () => new EnemyCar())
@@ -104,6 +105,16 @@ export class GameEngine {
       ctx.imageSmoothingQuality = 'high'
       this.render(1)
     }
+  }
+
+  /**
+   * Hands the drawing to another renderer, such as the 3D view: an object
+   * with render(engine, alpha, ctx), where ctx is a transparent canvas on
+   * top for flat effects. Null returns to the built-in 2D drawing.
+   */
+  setView(view) {
+    this.view = view
+    this.render(1)
   }
 
   /** Replace the callback that receives the result when a run ends. */
@@ -413,6 +424,10 @@ export class GameEngine {
   render(alpha) {
     const ctx = this.ctx
     if (!ctx) return
+    if (this.view) {
+      this.view.render(this, alpha, ctx)
+      return
+    }
     ctx.fillStyle = COLORS.background
     ctx.fillRect(0, 0, WORLD.width, WORLD.height)
 
