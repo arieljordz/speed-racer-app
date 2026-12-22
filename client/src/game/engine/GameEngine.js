@@ -346,6 +346,8 @@ export class GameEngine {
       x: (this.player.x + enemy.x) / 2,
       y: (this.player.y + enemy.y + enemy.height) / 2,
       time: 0,
+      // The car that was hit, so a view can make it react.
+      enemy,
     }
     // Freeze positions so the wreck stays exactly where it happened.
     this.player.prevX = this.player.x
@@ -360,6 +362,15 @@ export class GameEngine {
   updateCrash(dt) {
     this.crash.time += dt
     if (this.crash.time >= EFFECTS.crashDuration) this.finishRun()
+  }
+
+  /** Goes straight to the game-over screen, once the crash has been seen. */
+  skipCrash() {
+    if (this.canSkipCrash) this.finishRun()
+  }
+
+  get canSkipCrash() {
+    return this.state === GAME_STATE.crashing && this.crash.time >= EFFECTS.crashSkipAfter
   }
 
   finishRun() {
@@ -490,7 +501,7 @@ export class GameEngine {
     if (lean) ctx.restore()
 
     if (crash) {
-      const progress = Math.min(1, crash.time / EFFECTS.crashDuration)
+      const progress = Math.min(1, crash.time / EFFECTS.burstDuration)
       drawCrash(ctx, crash.x, crash.y, progress, crash.time)
     }
 

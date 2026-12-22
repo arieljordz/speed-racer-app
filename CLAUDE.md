@@ -225,12 +225,22 @@ same in 2D and 3D. Settings are in `RENDER3D` in `gameConfig.js`.
   bursts go for both renderers (`placeRivals`, `drawRivalLabels`,
   `drawBumps`), so change them there. `RaceHUD` measures the speedometer
   and passes its corner to `setDialArea`, so names stay clear of it.
+- Collisions: `crashMotion.js` says how cars move (pure functions of time,
+  visual only) and `CollisionEffects.js` draws the burst, smoke, sparks,
+  bolts, loose wheel and skid marks from fixed pools, so nothing is created
+  at the moment of impact. Amounts are in `RENDER3D.collision`. In a race
+  a car that keeps driving never leaves its real position. At most one
+  small flash per `flashGap`. With reduced motion there is only a burst
+  and a little smoke.
+- A Classic crash lasts `EFFECTS.crashDuration`; a tap or key skips it
+  after `crashSkipAfter`. The wreck stays, smoking, behind the game-over
+  screen: `SceneView` asks for its own frames then, as the engine has
+  stopped.
 - `GarageView` turns the racer on a platform (still with reduced motion)
   and makes the main menu's small picture. Each has its own WebGL context,
   given back on close: browsers allow only a few at once.
 - `GameCanvas` stacks two canvases: WebGL below, and a 2D canvas on top
-  that carries flat effects ("+10", the crash burst) in 3D and the whole
-  game in 2D. `data-renderer` on its wrapper says which is in use.
+  that carries "+10" and rival names in 3D and the whole game in 2D. `data-renderer` on its wrapper says which is in use.
 - 2D is used only if 3D cannot start, fails, takes over
   `loadTimeoutMs` to load, or loses its graphics context (a Classic run
   pauses, a race carries on in 2D; 3D returns when the context does). A
@@ -473,13 +483,14 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   Clients never predict bumps; the server re-syncs bumped players at once,
   so a bump lands about 0.3 s after contact. Timelines keep `historyTicks`
   of states for this. Bumps are shown in results but not saved. Clients
-  see a bump as a spark burst between the two cars (`drawBump`, from the
+  see a bump as a spark burst between the two cars (`drawBump` in 2D, from the
   bump counts in snapshots, so bumps between rivals show too), plus a
   sound, a short vibration and a light screen shake when it is their own
   car (no shake with reduced motion).
 - **Rate limit and the clock.** `time_sync` shares each player's action
   limit, so the client re-measures its clock once per accept phase, not on
-  every `matchmaking_found` (it is sent again on each accept).
+  every `matchmaking_found` (it is sent again on each accept), and with few
+  round trips, so the last player to join can still accept at once.
 - **Matchmaking.** Find race fills a public room to `matchSize` (4;
   `MP_MATCH_SIZE`), then everyone has `acceptMs` (15 s) to accept
   (`accept_match` / `decline_match`); the countdown starts only when all

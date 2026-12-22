@@ -91,6 +91,15 @@ describe('server clock', () => {
     expect(socket.syncs).toBeGreaterThan(afterRace)
   })
 
+  it('leaves the last player to join enough of the rate limit to accept', async () => {
+    const { client, socket } = await connectedClient()
+    await client.clockSync
+    socket.fire('matchmaking_found', { deadline: 1000 })
+    await client.clockSync
+    // The server allows 12 actions at once; searching and accepting are two.
+    expect(socket.syncs + 2).toBeLessThan(12)
+  })
+
   it('measures once per accept phase, not on every accept', async () => {
     const { client, socket } = await connectedClient()
     socket.fire('matchmaking_found', { deadline: 1000, accepted: 0 })

@@ -1,11 +1,13 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry } from 'three'
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three'
 import { COLORS, MOTION } from '../config/gameConfig.js'
 import { CAR_BOX, CAR_MODELS } from '../render/sprites.js'
 import { sceneX, sceneZ } from './camera.js'
-import { WHEEL, buildCar, buildWheel, carPalette } from './carShapes.js'
+import { WHEEL, buildCar, buildWheel, carPalette, roofHeight } from './carShapes.js'
+import { clearance } from './crashMotion.js'
 import { painted } from './PartBuilder.js'
 
 const DEG = Math.PI / 180
+const middle = new Vector3()
 
 /** Geometries and materials shared by every car in a scene. */
 export class CarFactory {
@@ -54,6 +56,8 @@ export class Car3D {
   constructor(factory) {
     this.factory = factory
     this.group = new Group()
+    // Everything but the shadow; a collision throws it about.
+    this.frame = new Group()
     // The chassis leans and bobs; the wheels and shadow stay on the road.
     this.chassis = new Group()
     this.body = new Mesh(undefined, factory.toon)
@@ -77,7 +81,8 @@ export class Car3D {
       return pair
     })
     this.chassis.add(this.brakes)
-    this.group.add(this.shadow, ...this.wheels, this.chassis)
+    this.frame.add(...this.wheels, this.chassis)
+    this.group.add(this.shadow, this.frame)
     this.model = null
     this.colors = null
   }
@@ -103,12 +108,32 @@ export class Car3D {
     this.rim.visible = !ghost
   }
 
+  /** Takes one wheel off (its index), or puts them all back (-1). */
+  loseWheel(index) {
+    this.wheels.forEach((wheel, i) => (wheel.visible = i !== index))
+  }
+
+  /** Throws the car about its middle, never through the road. */
+  applyPose({ x, y, z, yaw, pitch, roll }) {
+    const { group, frame } = this
+    const half = roofHeight(this.model) / 2
+    const width = (CAR_MODELS[this.model] ?? CAR_MODELS.sedan).bodyW / 2
+    group.position.x += x
+    group.position.z += z
+    group.rotation.y += yaw
+    frame.rotation.set(pitch, 0, roll)
+    // Turning is about the road under the car; shift it to the middle.
+    middle.set(0, half, 0).applyEuler(frame.rotation)
+    frame.position.set(-middle.x, half - middle.y + y + clearance(pitch, roll, width, half, CAR_BOX.height / 2), -middle.z)
+  }
+
   /**
    * @param {number} x     world x of the car's centre
    * @param {number} y     world y of its front (top) edge
    * @param {number} travel road distance its wheels have rolled
+   * `pose` (crashMotion.js) throws it about in a collision.
    */
-  place(x, y, travel, { bob = 0, lean = 0, braking = false } = {}) {
+  place(x, y, travel, { bob = 0, lean = 0, braking = false, pose = null } = {}) {
     this.group.visible = true
     this.group.position.set(sceneX(x), 0, sceneZ(y) + CAR_BOX.height / 2)
     // Turn into the lane change and roll towards the outside of it.
@@ -118,6 +143,11 @@ export class Car3D {
     this.brakes.visible = braking
     const roll = -(travel / WHEEL.radius) % (Math.PI * 2)
     for (const wheel of this.wheels) wheel.rotation.x = roll
+    if (pose) this.applyPose(pose)
+    else {
+      this.frame.position.set(0, 0, 0)
+      this.frame.rotation.set(0, 0, 0)
+    }
   }
 
   hide() {

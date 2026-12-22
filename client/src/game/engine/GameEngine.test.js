@@ -233,6 +233,24 @@ describe('GameEngine collisions and game over', () => {
     expect(onGameOver).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the player skip the crash, but not in its first moments', () => {
+    const { engine, onGameOver } = createEngine()
+    engine.start()
+    engine.skipCrash()
+    expect(engine.state).toBe(GAME_STATE.running)
+    const enemy = engine.spawnEnemy(engine.player.lane, engine.player.y - ENEMY.height - 2)
+    for (let i = 0; i < 30 && engine.state === GAME_STATE.running; i++) engine.update(STEP)
+    expect(engine.crash.enemy).toBe(enemy)
+
+    engine.skipCrash()
+    expect(engine.state).toBe(GAME_STATE.crashing)
+    run(engine, EFFECTS.crashSkipAfter + STEP)
+    engine.skipCrash()
+    engine.skipCrash()
+    expect(engine.state).toBe(GAME_STATE.gameOver)
+    expect(onGameOver).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores input and pause after game over', () => {
     const { engine } = crash()
     engine.input.press('left', 'keyboard')

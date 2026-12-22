@@ -39,6 +39,29 @@ test.describe('3D view', () => {
     await expect(stage(page)).toHaveAttribute('data-renderer', '3d')
   })
 
+  test('a key or tap skips the rest of a crash without pressing anything', async ({ page, isMobile }) => {
+    // A stopped clock: the game only moves when told to.
+    await page.clock.install()
+    await page.goto('/')
+    await expect(stage(page)).toHaveAttribute('data-renderer', '3d', { timeout: 20_000 })
+    await play(page)
+    const pause = page.getByRole('button', { name: 'Pause game' })
+    const gameOver = page.getByRole('heading', { name: 'Game over' })
+    await expect(pause).toBeVisible()
+    await page.clock.pauseAt(Date.now() + 60_000)
+    // Nobody steers, so the car soon hits something.
+    for (let i = 0; i < 400 && (await pause.isVisible()); i++) await page.clock.runFor(100)
+    await page.clock.runFor(450)
+    await expect(gameOver).toBeHidden()
+
+    const { x, y, width, height } = await stage(page).boundingBox()
+    if (isMobile) await page.touchscreen.tap(x + width / 2, y + height * 0.6)
+    else await page.keyboard.press('Enter')
+    await expect(gameOver).toBeVisible()
+    await page.clock.runFor(500)
+    await expect(gameOver).toBeVisible()
+  })
+
   test('falls back to 2D when WebGL is not available', async ({ page }) => {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext

@@ -120,9 +120,13 @@ export const ENEMY = {
 }
 
 export const EFFECTS = {
-  // After a crash the game keeps animating for this long before the
-  // game-over screen appears.
-  crashDuration: 0.9,
+  // After a Classic crash the game keeps animating for this long before
+  // the game-over screen appears. A tap or key skips the rest of it, but
+  // not at once: the player may still be steering.
+  crashDuration: 1.4,
+  crashSkipAfter: 0.4,
+  // The flat crash burst of the 2D view.
+  burstDuration: 0.9,
   // Screen shake at the moment of impact (skipped with reduced motion).
   shakeAmplitude: 3,
   shakeDuration: 0.35,
@@ -183,6 +187,27 @@ export const RENDER3D = {
     maxFrameMs: 250,
     // A step must cut the frame time by at least this share to be kept.
     minGain: 0.08,
+  },
+  // Crashes and bumps (CollisionEffects). `pools` are the most of each
+  // thing ever shown; when they run out the oldest is reused.
+  collision: {
+    pools: { stars: 4, smoke: 30, sparks: 44, bolts: 20, skids: 8 },
+    // What each kind throws out: a Classic crash, your crash in a race, a
+    // rival's crash, and two racers bumping. `star` is its size.
+    kinds: {
+      wreck: { star: 17, smoke: 10, sparks: 16, bolts: 9 },
+      crash: { star: 13, smoke: 6, sparks: 10, bolts: 5 },
+      rival: { star: 9, smoke: 3, sparks: 6, bolts: 2 },
+      bump: { star: 8, smoke: 0, sparks: 12, bolts: 0 },
+    },
+    // Least time between two flashes, whatever collides (seconds).
+    flashGap: 1,
+    // Classic only: time runs at `rate` between these moments (seconds),
+    // while the camera covers `pushIn` of the way to the crash.
+    slowMotion: { from: 0.07, to: 0.32, rate: 0.25 },
+    pushIn: 0.15,
+    // Seconds between puffs from the wreck.
+    wreckPuffEvery: 0.4,
   },
   // Give up on a slow download after this long and play in 2D.
   loadTimeoutMs: 10_000,

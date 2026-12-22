@@ -275,6 +275,8 @@ export class MultiplayerEngine {
       const rival = race.rivals.get(p.id)
       if (rival) {
         if (bumps > (rival.bumps ?? 0)) bumped.push(p.id)
+        // Shown by the 3D view.
+        if ((p.crashes ?? 0) > (rival.crashes ?? 0)) rival.crashedAt = now
         Object.assign(rival, p, { receivedAt: now })
       } else {
         race.rivals.set(p.id, { ...p, drawX: p.x, receivedAt: now })
@@ -322,11 +324,7 @@ export class MultiplayerEngine {
     return { x: rival.drawX, y: PLAYER_Y - offset + centre }
   }
 
-  /**
-   * Bump sparks. `at(x, y, draw)` lets the 3D view move each burst to
-   * where that point of the road appears on screen.
-   */
-  drawBumps(ctx, distance, at = (x, y, draw) => draw()) {
+  drawBumps(ctx, distance) {
     const race = this.race
     const now = performance.now()
     let kept = 0
@@ -341,7 +339,7 @@ export class MultiplayerEngine {
       const x = pb ? (pa.x + pb.x) / 2 : pa.x
       const y = pb ? (pa.y + pb.y) / 2 : pa.y
       if (y < -20 || y > WORLD.height + 20) continue
-      at(x, y, () => drawBump(ctx, x, y, time / EFFECTS.bumpDuration, time))
+      drawBump(ctx, x, y, time / EFFECTS.bumpDuration, time)
     }
     race.bumps.length = kept
   }
@@ -431,7 +429,7 @@ export class MultiplayerEngine {
     const { crash } = this.race
     if (!crash) return null
     const time = (performance.now() - crash.startedAt) / 1000
-    if (time < EFFECTS.crashDuration) return { x: crash.x, y: crash.y, time, progress: time / EFFECTS.crashDuration }
+    if (time < EFFECTS.burstDuration) return { x: crash.x, y: crash.y, time, progress: time / EFFECTS.burstDuration }
     this.race.crash = null
     return null
   }
@@ -539,6 +537,7 @@ export class MultiplayerEngine {
         x: rival.drawX,
         y,
         distance,
+        crashedAt: rival.crashedAt ?? null,
         ahead: y < 0,
         offScreen: y < -RACE_RULES.playerHeight || y > WORLD.height,
         // Blink at 5 Hz while protected (visual only).

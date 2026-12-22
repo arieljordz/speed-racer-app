@@ -100,6 +100,32 @@ export function GamePage({ onMultiplayer }) {
     else audio.stopMusic()
   }, [audio, gameState, settings.music])
 
+  // A tap or key skips the rest of the crash. A tap must begin after the
+  // crash, so letting go of a held button does not count, and acts on the
+  // click: acting sooner would let that click press a button of the
+  // game-over screen that has just appeared under the finger.
+  useEffect(() => {
+    if (gameState !== GAME_STATE.crashing) return undefined
+    let tapped = false
+    const onPointerDown = () => (tapped = engine.canSkipCrash)
+    const onClick = () => tapped && engine.skipCrash()
+    const onKeyDown = (event) => {
+      const gameKey = event.key.length === 1 || /^(Enter|Escape|Arrow)/.test(event.key)
+      if (!gameKey || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !engine.canSkipCrash) return
+      // Otherwise Enter would also press the button that gets the focus.
+      event.preventDefault()
+      engine.skipCrash()
+    }
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('click', onClick, true)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('click', onClick, true)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [engine, gameState])
+
   // Browsers only allow audio after a user gesture: unlock on the first one.
   useEffect(() => {
     const unlock = () => audio.unlock()

@@ -153,6 +153,20 @@ describe('MultiplayerEngine', () => {
     expect(far).toMatchObject({ id: 'far', offScreen: true, ahead: true })
   })
 
+  it('notes when a rival crashes, but not crashes from before we knew them', () => {
+    const { engine, info } = makeEngine()
+    engine.startRace(info, 'me')
+    const snapshot = (crashes) =>
+      engine.applySnapshot({ raceId: 'r1', players: [{ id: 'rival', tick: 1, lane: 1, x: laneX(1), distance: 0, speed: 0, ghost: false, crashes, bumps: 0, status: 'racing' }] })
+    snapshot(2)
+    expect(engine.placeRivals(0)[0].crashedAt).toBeNull()
+    snapshot(3)
+    const { crashedAt } = engine.placeRivals(0)[0]
+    expect(crashedAt).toEqual(expect.any(Number))
+    snapshot(3)
+    expect(engine.placeRivals(0)[0].crashedAt).toBe(crashedAt)
+  })
+
   it('moves a name up one line when cars are side by side', () => {
     const { engine, info } = makeEngine()
     engine.startRace(info, 'me')

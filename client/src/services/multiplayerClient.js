@@ -105,7 +105,10 @@ export const CLOCK_RESYNC_MS = 15_000
 
 // Events that start a countdown: re-measure the clock right away so every
 // device counts down from the same server time.
-const RESYNC_EVENTS = ['race_countdown', 'matchmaking_found']
+// Value: how many round trips. A found match takes few: the last player to
+// join has only just connected and searched, and must have enough of the
+// server's rate limit left to accept at once.
+const RESYNC_EVENTS = { race_countdown: 5, matchmaking_found: 2 }
 
 /**
  * One time_sync round trip. Round-trip time comes from the monotonic
@@ -168,14 +171,14 @@ export class MultiplayerClient {
     socket.io.on('reconnect_attempt', () => socket === this.socket && this.dispatch('reconnecting'))
     socket.on('connect', () => this.syncClock())
     let lastDeadline = null
-    for (const event of RESYNC_EVENTS) {
+    for (const [event, samples] of Object.entries(RESYNC_EVENTS)) {
       socket.on(event, (data) => {
         if (socket !== this.socket) return
         // matchmaking_found comes again on every accept. Measuring each time
         // would use up the server's rate limit, and refuse our own accept.
         if (data?.deadline !== undefined && data.deadline === lastDeadline) return
         lastDeadline = data?.deadline ?? null
-        this.syncClock()
+        this.syncClock(samples)
       })
     }
     // Waking a phone or returning to the tab: the old offset may be stale.

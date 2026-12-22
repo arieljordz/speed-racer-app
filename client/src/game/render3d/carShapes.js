@@ -34,6 +34,9 @@ const HEIGHTS = {
 }
 const FLOOR = 1.7
 
+/** Height of a model's roof above the road. */
+export const roofHeight = (model) => (HEIGHTS[model] ?? HEIGHTS.sedan).roof
+
 function along(points, y) {
   if (y <= points[0][0]) return points[0][1]
   for (let i = 1; i < points.length; i++) {
