@@ -19,6 +19,10 @@ export class CarFactory {
     this.ground = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.lamp = new SphereGeometry(1, 10, 8)
     this.lampMaterial = new MeshBasicMaterial({ color: COLORS.brakeLight })
+    // Racers who cannot be hit for a moment blink see-through.
+    this.ghost = toon.clone()
+    this.ghost.transparent = true
+    this.ghost.opacity = 0.45
     this.glowMaterial = new MeshBasicMaterial({ color: COLORS.brakeLight, transparent: true, opacity: 0.35, depthWrite: false })
   }
 
@@ -40,6 +44,7 @@ export class CarFactory {
   dispose() {
     for (const geometry of [...this.paints.values(), ...this.models.values(), this.wheel, this.ground, this.lamp]) geometry.dispose()
     this.lampMaterial.dispose()
+    this.ghost.dispose()
     this.glowMaterial.dispose()
   }
 }
@@ -89,6 +94,13 @@ export class Car3D {
       wheel.position.set(side * (bodyW / 2 - 0.1), WHEEL.radius, WHEEL.z[i >> 1])
     })
     for (const pair of this.brakeLamps) pair.position.set(pair.userData.side * (bodyW / 2 - 2.6), 4.7, 16)
+  }
+
+  setGhost(ghost) {
+    const material = ghost ? this.factory.ghost : this.factory.toon
+    this.body.material = material
+    for (const wheel of this.wheels) wheel.material = material
+    this.rim.visible = !ghost
   }
 
   /**

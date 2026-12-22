@@ -167,7 +167,17 @@ export class MultiplayerClient {
     }
     socket.io.on('reconnect_attempt', () => socket === this.socket && this.dispatch('reconnecting'))
     socket.on('connect', () => this.syncClock())
-    for (const event of RESYNC_EVENTS) socket.on(event, () => socket === this.socket && this.syncClock())
+    let lastDeadline = null
+    for (const event of RESYNC_EVENTS) {
+      socket.on(event, (data) => {
+        if (socket !== this.socket) return
+        // matchmaking_found comes again on every accept. Measuring each time
+        // would use up the server's rate limit, and refuse our own accept.
+        if (data?.deadline !== undefined && data.deadline === lastDeadline) return
+        lastDeadline = data?.deadline ?? null
+        this.syncClock()
+      })
+    }
     // Waking a phone or returning to the tab: the old offset may be stale.
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibilityChange)
     clearInterval(this.resyncTimer)

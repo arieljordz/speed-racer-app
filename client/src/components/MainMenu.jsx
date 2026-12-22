@@ -1,5 +1,5 @@
 import { GearIcon, HelpIcon, PlayIcon, TrophyIcon, UserIcon, UsersIcon } from './icons.jsx'
-import { RacerPreview } from './RacerPreview.jsx'
+import { RacerThumbnail } from './RacerThumbnail.jsx'
 
 // The [@media(max-height:420px)] variants tighten the layout on short
 // screens (landscape phones) so it fits without scrolling. Every button
@@ -39,7 +39,7 @@ export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, o
             aria-label="Garage"
             className="panel-card flex items-center gap-3 p-1.5 pr-3 text-left hover:bg-panel-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <RacerPreview racer={racer} scale={1} className={`shrink-0 [@media(max-height:420px)]:hidden`} />
+            <RacerThumbnail racer={racer} className="shrink-0 [@media(max-height:420px)]:hidden" />
             <span className="flex min-w-0 flex-col gap-1">
               <span className="text-xs font-bold tracking-wider text-muted uppercase">Racing as</span>
               <span className="flex items-center gap-1.5">

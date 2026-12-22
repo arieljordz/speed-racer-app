@@ -91,6 +91,22 @@ describe('server clock', () => {
     expect(socket.syncs).toBeGreaterThan(afterRace)
   })
 
+  it('measures once per accept phase, not on every accept', async () => {
+    const { client, socket } = await connectedClient()
+    socket.fire('matchmaking_found', { deadline: 1000, accepted: 0 })
+    await client.clockSync
+    const afterFirst = socket.syncs
+    // Three more players accept: the same phase, announced again.
+    for (let accepted = 1; accepted <= 3; accepted++) {
+      socket.fire('matchmaking_found', { deadline: 1000, accepted })
+      await client.clockSync
+    }
+    expect(socket.syncs).toBe(afterFirst)
+    socket.fire('matchmaking_found', { deadline: 2000, accepted: 0 })
+    await client.clockSync
+    expect(socket.syncs).toBeGreaterThan(afterFirst)
+  })
+
   it('re-measures when the page becomes visible again', async () => {
     const doc = new EventTarget()
     doc.visibilityState = 'visible'

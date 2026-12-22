@@ -20,6 +20,25 @@ test.describe('3D view', () => {
     expect(errors).toEqual([])
   })
 
+  test('shows the Garage car in 3D, and fits every control on screen', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Garage' }).click()
+    await expect(page.locator('[data-garage]')).toHaveAttribute('data-garage', '3d', { timeout: 20_000 })
+    const game = await stage(page).boundingBox()
+    for (const name of ['Previous racer', 'Next racer', 'Back']) {
+      const box = await page.getByRole('button', { name }).boundingBox()
+      expect(box.x).toBeGreaterThanOrEqual(game.x)
+      expect(box.x + box.width).toBeLessThanOrEqual(game.x + game.width)
+    }
+    // Opening it again and again must not cost the game its own 3D view.
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Back' }).click()
+      await page.getByRole('button', { name: 'Garage' }).click()
+      await expect(page.locator('[data-garage]')).toHaveAttribute('data-garage', '3d', { timeout: 20_000 })
+    }
+    await expect(stage(page)).toHaveAttribute('data-renderer', '3d')
+  })
+
   test('falls back to 2D when WebGL is not available', async ({ page }) => {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext
@@ -29,6 +48,9 @@ test.describe('3D view', () => {
     })
     await page.goto('/')
     await expect(stage(page)).toHaveAttribute('data-renderer', '2d', { timeout: 20_000 })
+    await page.getByRole('button', { name: 'Garage' }).click()
+    await expect(page.locator('[data-garage="2d"] canvas')).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
     await play(page)
     await expect.poll(() => score(page), { timeout: 20_000 }).toBeGreaterThan(5)
     // The 2D canvas now carries the whole game: its centre is painted.

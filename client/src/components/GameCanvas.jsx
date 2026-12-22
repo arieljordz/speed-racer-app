@@ -7,16 +7,22 @@ import { RENDERER_STATUS } from '../game/render/rendererStatus.js'
 // from flat to 3D behind the menu.
 const BLANK_VIEW = { render: (engine, alpha, ctx) => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height) }
 
+// The 3D view for each kind of game, loaded when first needed.
+const VIEWS = {
+  classic: () => import('../game/render3d/SceneView.js').then((m) => m.SceneView),
+  race: () => import('../game/render3d/RaceView.js').then((m) => m.RaceView),
+}
+
 /**
  * Sizes the game canvases to fit their container without distorting the
  * game world, and hands them to the engine. Children (HUD, overlays) are
  * laid over the canvas at exactly its size.
  *
  * There are two canvases: WebGL for the 3D view, and a 2D one on top. The
- * 2D canvas carries flat effects in 3D, and the whole game when 3D is off
- * (`use3d`), cannot start, or fails.
+ * 2D canvas carries flat effects in 3D, and the whole game when 3D
+ * cannot start or fails. `view` picks the 3D view: 'classic' or 'race'.
  */
-export function GameCanvas({ engine, use3d = false, onRendererStatus, children }) {
+export function GameCanvas({ engine, view: viewName, onRendererStatus, children }) {
   const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const canvas3dRef = useRef(null)
@@ -24,7 +30,7 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
   const sceneRef = useRef(null)
   const sizeRef = useRef(null)
   const [frame, setFrame] = useState(null)
-  const [status, setStatus] = useState(use3d ? RENDERER_STATUS.loading : RENDERER_STATUS.view2d)
+  const [status, setStatus] = useState(RENDERER_STATUS.loading)
   const statusHandler = useRef(onRendererStatus)
   useEffect(() => {
     statusHandler.current = onRendererStatus
@@ -69,7 +75,7 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
   }, [engine])
 
   useEffect(() => {
-    if (!engine || !use3d) return undefined
+    if (!engine) return undefined
     const canvas = canvas3dRef.current
     let settled = false
     let scene = null
@@ -104,14 +110,16 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
     // background. Carry on in 2D (paused) until it comes back.
     const onLost = () => {
       if (!sceneRef.current) return
-      engine.pause()
+      // Online races have no pause; they just carry on in 2D.
+      engine.pause?.()
       show2d()
     }
     const onRestored = () => {
       if (scene && !sceneRef.current) show3d()
     }
 
-    engine.setView(BLANK_VIEW)
+    // A race does not wait for anyone, so it is drawn in 2D meanwhile.
+    if (viewName !== 'race') engine.setView(BLANK_VIEW)
     const giveUp = (error) => {
       if (settled) return
       settled = true
@@ -119,10 +127,10 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
       show2d()
     }
     const timer = setTimeout(() => giveUp(new Error('Loading took too long')), RENDER3D.loadTimeoutMs)
-    import('../game/render3d/SceneView.js')
-      .then(({ SceneView }) => {
+    VIEWS[viewName]()
+      .then((View) => {
         if (settled) return
-        scene = new SceneView(canvas)
+        scene = new View(canvas)
         settled = true
         canvas.addEventListener('webglcontextlost', onLost)
         canvas.addEventListener('webglcontextrestored', onRestored)
@@ -140,7 +148,7 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
       engine.setView(null)
       scene?.dispose()
     }
-  }, [engine, use3d])
+  }, [engine, viewName])
 
   return (
     <div ref={stageRef} className="game-stage">
@@ -149,13 +157,11 @@ export function GameCanvas({ engine, use3d = false, onRendererStatus, children }
         data-renderer={status}
         style={frame ? { width: frame.width, height: frame.height } : { visibility: 'hidden' }}
       >
-        {use3d && (
-          <canvas
-            ref={canvas3dRef}
-            aria-hidden="true"
-            className={`absolute inset-0 h-full w-full ${status === RENDERER_STATUS.view3d ? '' : 'invisible'}`}
-          />
-        )}
+        <canvas
+          ref={canvas3dRef}
+          aria-hidden="true"
+          className={`absolute inset-0 h-full w-full ${status === RENDERER_STATUS.view3d ? '' : 'invisible'}`}
+        />
         <canvas
           ref={canvasRef}
           className="relative block h-full w-full"

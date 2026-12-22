@@ -227,7 +227,7 @@ export function GamePage({ onMultiplayer }) {
       data-strip={inRun ? '' : undefined}
       data-touch={isTouch ? '' : undefined}
     >
-      <GameCanvas engine={engine} use3d onRendererStatus={onRendererStatus}>
+      <GameCanvas engine={engine} view="classic" onRendererStatus={onRendererStatus}>
         {showHud && (
           <GameHUD
             score={hud.score}

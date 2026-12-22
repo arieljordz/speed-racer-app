@@ -1,14 +1,8 @@
 import { useState } from 'react'
 import { RACERS } from '../game/config/racers.js'
+import { GarageStage } from './GarageStage.jsx'
 import { ChevronLeftIcon, ChevronRightIcon } from './icons.jsx'
 import { MenuPanel } from './MenuPanel.jsx'
-import { RacerPreview } from './RacerPreview.jsx'
-
-// Full class names, so Tailwind can find them in the source.
-const SLIDE_CLASS = {
-  next: 'motion-safe:animate-[garage-slide-next_150ms_ease-out]',
-  prev: 'motion-safe:animate-[garage-slide-prev_150ms_ease-out]',
-}
 
 /**
  * Lets the player pick a racer. Racers differ only in looks. Left/Right
@@ -40,14 +34,15 @@ export function Garage({ selectedId, onSelect, onBack }) {
   return (
     <MenuPanel title="Garage" titleId="garage-title" onBack={onBack}>
       <div onKeyDown={onKeyDown} className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous racer" onClick={() => browse(-1)} className="icon-button">
+        {/* On the narrowest screens the arrows overlap the card a little. */}
+        <div className="flex items-center gap-2 @max-[280px]:gap-0">
+          <button type="button" aria-label="Previous racer" onClick={() => browse(-1)} className="icon-button z-1 shrink-0">
             <ChevronLeftIcon />
           </button>
-          <div className="panel-card overflow-hidden p-1.5" aria-hidden="true">
-            <RacerPreview key={racer.id} racer={racer} className={direction ? SLIDE_CLASS[direction] : undefined} />
+          <div className="panel-card overflow-hidden p-1.5 @max-[280px]:-mx-3" aria-hidden="true">
+            <GarageStage racer={racer} direction={direction} />
           </div>
-          <button type="button" aria-label="Next racer" onClick={() => browse(1)} className="icon-button">
+          <button type="button" aria-label="Next racer" onClick={() => browse(1)} className="icon-button z-1 shrink-0">
             <ChevronRightIcon />
           </button>
         </div>

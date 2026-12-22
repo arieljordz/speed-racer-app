@@ -10,6 +10,7 @@ import { QualityGovernor } from './QualityGovernor.js'
 import { Track3D } from './Track3D.js'
 
 const point = new Vector3()
+const STILL = [0, 0]
 
 /**
  * Draws a GameEngine in 3D. It only reads the engine, so the simulation,
@@ -47,14 +48,21 @@ export class SceneView {
     this.scene.add(this.track.group)
     this.cars = new CarFactory(this.materials)
     this.player = this.cars.create()
-    this.enemies = Array.from({ length: ENEMY.poolSize }, () => this.cars.create())
-    this.scene.add(this.player.group, ...this.enemies.map((car) => car.group))
+    this.enemies = Array.from({ length: ENEMY.poolSize }, () => this.addCar())
+    this.scene.add(this.player.group)
     // One colours object per traffic colour, so setLook can compare them.
     this.trafficColors = new Map(ENEMY.colors.map((body) => [body, { body }]))
 
     this.ball = new SphereGeometry(1, 10, 8)
     this.puffs = Array.from({ length: EFFECTS.exhaustPoolSize }, () => this.addFaded(COLORS.exhaust))
     this.streaks = Array.from({ length: EFFECTS.streakCount }, () => this.addFaded(COLORS.speedStreak))
+  }
+
+  addCar() {
+    const car = this.cars.create()
+    car.hide()
+    this.scene.add(car.group)
+    return car
   }
 
   addFaded(color) {
@@ -78,13 +86,16 @@ export class SceneView {
 
   render(engine, alpha, ctx) {
     if (!this.size) return
-    this.measure(engine)
     const { state, crash } = engine
+    this.measure(state === GAME_STATE.running)
     const animate = !engine.reducedMotion && state !== GAME_STATE.ready
     const distance = engine.road.renderDistance(alpha)
     const speed = engine.speedFraction
 
-    this.placeCamera(engine, animate, speed)
+    // Pull back a little at speed.
+    const pull = animate ? RENDER3D.camera.speedPullBack * speed : 0
+    const shaking = crash && !engine.reducedMotion && state === GAME_STATE.crashing
+    this.placeCamera(pull, shaking ? shakeOffset(crash.time) : null)
     this.track.update(distance)
     this.placeCars(engine, alpha, distance, animate, speed)
     this.placePuffs(engine.exhaust, animate)
@@ -94,21 +105,22 @@ export class SceneView {
     if (ctx) this.drawOverlay(ctx, crash, engine.popups)
   }
 
-  /** Lowers the resolution if frames come too slowly during a run. */
-  measure(engine) {
+  /**
+   * Lowers the resolution if frames come too slowly while driving.
+   * Returns the milliseconds since the last frame.
+   */
+  measure(driving) {
     const now = performance.now()
     const elapsed = now - this.lastFrame
     this.lastFrame = now
-    if (engine.state === GAME_STATE.running && this.quality.sample(elapsed)) this.applySize()
+    if (driving && this.quality.sample(elapsed)) this.applySize()
+    return elapsed
   }
 
-  placeCamera(engine, animate, speed) {
+  /** `pull` draws the camera back along its line of sight. */
+  placeCamera(pull, shake) {
     const { pose, camera } = this
-    // Pull back a little at speed, along the line of sight.
-    const pull = animate ? RENDER3D.camera.speedPullBack * speed : 0
-    let dx = 0
-    let dy = 0
-    if (engine.crash && !engine.reducedMotion && engine.state === GAME_STATE.crashing) [dx, dy] = shakeOffset(engine.crash.time)
+    const [dx, dy] = shake ?? STILL
     camera.position.set(dx, pose.height + pull * Math.sin(pose.pitch) + dy, pose.z + pull * Math.cos(pose.pitch))
     this.scene.fog.near = this.fogNear + pull
     this.scene.fog.far = this.hazeEnd.value = this.fogFar + pull
@@ -176,23 +188,25 @@ export class SceneView {
     return { x: ((point.x + 1) / 2) * WORLD.width, y: ((1 - point.y) / 2) * WORLD.height }
   }
 
+  /** Runs a 2D effect drawn at (x, y) so it lands on that point in 3D. */
+  drawAt(ctx, x, y, height, draw) {
+    const p = this.project(x, y, height)
+    ctx.save()
+    ctx.translate(p.x - x, p.y - y)
+    draw()
+    ctx.restore()
+  }
+
   drawOverlay(ctx, crash, popups) {
     const busy = Boolean(crash) || popups.some((popup) => popup.active)
     if (!busy && !this.overlayDirty) return
     ctx.clearRect(0, 0, WORLD.width, WORLD.height)
     this.overlayDirty = busy
-    const at = (x, y, height, draw) => {
-      const p = this.project(x, y, height)
-      ctx.save()
-      ctx.translate(p.x - x, p.y - y)
-      draw()
-      ctx.restore()
-    }
     if (crash) {
       const progress = Math.min(1, crash.time / EFFECTS.crashDuration)
-      at(crash.x, crash.y, 8, () => drawCrash(ctx, crash.x, crash.y, progress, crash.time))
+      this.drawAt(ctx, crash.x, crash.y, 8, () => drawCrash(ctx, crash.x, crash.y, progress, crash.time))
     }
-    for (const popup of popups) if (popup.active) at(popup.x, popup.y, 10, () => drawPopup(ctx, popup))
+    for (const popup of popups) if (popup.active) this.drawAt(ctx, popup.x, popup.y, 10, () => drawPopup(ctx, popup))
   }
 
   dispose() {

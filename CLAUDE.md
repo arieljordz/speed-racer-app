@@ -9,7 +9,8 @@ repository.
 Build **Speed Racer**, a responsive, installable Progressive Web App
 (PWA) inspired by classic handheld brick-game racing games.
 
-The game is a 2D, top-down, cartoon-style arcade racer:
+The game is a cartoon-style arcade racer. Its rules are 2D and top-down;
+it is drawn in 3D from behind the car (see §5):
 
 - The player's car stays near the bottom of the play area.
 - The road scrolls continuously to create the feeling of forward movement.
@@ -51,9 +52,9 @@ deliberate, documented alternative.
 - Vite
 - JavaScript (ES modules)
 - Tailwind CSS v4 (configured through the `@tailwindcss/vite` plugin)
-- Three.js for the 3D view of Classic mode (approved; lazy-loaded, about
-  145 KB gzipped), with HTML5 Canvas 2D as the automatic fallback and
-  for multiplayer and the Garage, which are still 2D
+- Three.js for the 3D view of Classic, multiplayer races and the Garage
+  (approved; lazy-loaded, about 145 KB gzipped), with HTML5 Canvas 2D as
+  the automatic fallback
 - Vite PWA plugin (`vite-plugin-pwa`) for service worker, manifest, and
   offline caching
 
@@ -212,19 +213,28 @@ and road textures are drawn once into cached images at the current
 pixel scale (`render/sprites.js`, `render/roadArt.js`) and redrawn only
 when the scale changes; keep per-frame path drawing to simple shapes.
 
-### 3D view (Classic)
+### 3D view
 
-`client/src/game/render3d/` draws the engine in 3D. It only reads the
-engine (`engine.setView`), so speed, hitboxes and scoring are the same in
-2D and 3D. Settings are in `RENDER3D` in `gameConfig.js`.
+`client/src/game/render3d/` draws the engines in 3D. It only reads them
+(`engine.setView`), so speed, hitboxes, scoring and race rules are the
+same in 2D and 3D. Settings are in `RENDER3D` in `gameConfig.js`.
 
+- `SceneView` draws Classic; `RaceView` extends it for multiplayer
+  (rivals, names, finish line, bumps). `GameCanvas` picks one with its
+  `view` prop. `MultiplayerEngine` works out where rivals, names and
+  bursts go for both renderers (`placeRivals`, `drawRivalLabels`,
+  `drawBumps`), so change them there.
+- `GarageView` turns the racer on a platform (still with reduced motion)
+  and makes the main menu's small picture. Each has its own WebGL context,
+  given back on close: browsers allow only a few at once.
 - `GameCanvas` stacks two canvases: WebGL below, and a 2D canvas on top
   that carries flat effects ("+10", the crash burst) in 3D and the whole
   game in 2D. `data-renderer` on its wrapper says which is in use.
 - 2D is used only if 3D cannot start, fails, takes over
-  `loadTimeoutMs` to load, or loses its graphics context (the run pauses,
-  and 3D returns when the context does). There is no setting for it, so
-  keep both renderers working.
+  `loadTimeoutMs` to load, or loses its graphics context (a Classic run
+  pauses, a race carries on in 2D; 3D returns when the context does). A
+  race never waits for 3D to load: it starts in 2D. There is no setting
+  for it, so keep both renderers working.
 - The fixed, tilted camera (`camera.js`) sees past the point where
   traffic spawns; distance haze hides cars until they are on the road.
 - Cars are built in code (`carShapes.js`) from the same `CAR_MODELS` data
@@ -466,6 +476,9 @@ set, and `socket.io-client` is lazy-loaded so Classic mode never needs it.
   bump counts in snapshots, so bumps between rivals show too), plus a
   sound, a short vibration and a light screen shake when it is their own
   car (no shake with reduced motion).
+- **Rate limit and the clock.** `time_sync` shares each player's action
+  limit, so the client re-measures its clock once per accept phase, not on
+  every `matchmaking_found` (it is sent again on each accept).
 - **Matchmaking.** Find race fills a public room to `matchSize` (4;
   `MP_MATCH_SIZE`), then everyone has `acceptMs` (15 s) to accept
   (`accept_match` / `decline_match`); the countdown starts only when all

@@ -20,6 +20,7 @@ const PROTECTED_ALPHA = 0.45
 const CLIENT_REWIND_TICKS = 180
 // Most bump bursts shown at once.
 const MAX_BUMP_EFFECTS = 6
+const LABEL_LINE = 7
 
 export const MP_EVENT = { move: 'move', pass: 'pass', crash: 'crash', bump: 'bump', finish: 'finish' }
 
@@ -60,6 +61,7 @@ export class MultiplayerEngine {
     this.cancelFrame = cancelFrame
     this.reducedMotion = false
     this.ctx = null
+    this.view = null
     this.road = new Road()
     // There is no pausing an online race; Space/Escape do nothing here.
     this.input = new InputHandler({ onPause: () => {} })
@@ -77,6 +79,12 @@ export class MultiplayerEngine {
       ctx.imageSmoothingQuality = 'high'
       this.render()
     }
+  }
+
+  /** Hands the drawing to another renderer, as in GameEngine. */
+  setView(view) {
+    this.view = view
+    this.render()
   }
 
   setReducedMotion(reducedMotion) {
@@ -111,6 +119,8 @@ export class MultiplayerEngine {
       seq: Math.max(0, info.own?.ackSeq ?? 0),
       entrants: new Map(info.entrants.map((e) => [e.id, { ...e, racer: getRacer(e.racerId) }])),
       rivals: new Map(),
+      // Rivals as placed on our road in the latest frame (placeRivals).
+      placedRivals: [],
       crash: null,
       lastCrashes: timeline.state.crashes,
       lastBumps: timeline.state.bumps,
@@ -301,7 +311,11 @@ export class MultiplayerEngine {
     return { x: rival.drawX, y: PLAYER_Y - offset + centre }
   }
 
-  drawBumps(ctx, distance) {
+  /**
+   * Bump sparks. `at(x, y, draw)` lets the 3D view move each burst to
+   * where that point of the road appears on screen.
+   */
+  drawBumps(ctx, distance, at = (x, y, draw) => draw()) {
     const race = this.race
     const now = performance.now()
     let kept = 0
@@ -316,7 +330,7 @@ export class MultiplayerEngine {
       const x = pb ? (pa.x + pb.x) / 2 : pa.x
       const y = pb ? (pa.y + pb.y) / 2 : pa.y
       if (y < -20 || y > WORLD.height + 20) continue
-      drawBump(ctx, x, y, time / EFFECTS.bumpDuration, time)
+      at(x, y, () => drawBump(ctx, x, y, time / EFFECTS.bumpDuration, time))
     }
     race.bumps.length = kept
   }
@@ -362,13 +376,11 @@ export class MultiplayerEngine {
   render() {
     const ctx = this.ctx
     if (!ctx) return
-    const race = this.race
-    let shake = null
-    if (race?.shakeAt != null) {
-      const time = (performance.now() - race.shakeAt) / 1000
-      if (time >= EFFECTS.bumpShakeDuration) race.shakeAt = null
-      else shake = shakeOffset(time, EFFECTS.bumpShakeAmplitude, EFFECTS.bumpShakeDuration)
+    if (this.view) {
+      this.view.render(this, 1, ctx)
+      return
     }
+    const shake = this.currentShake()
     if (!shake) {
       this.drawScene(ctx)
       return
@@ -379,23 +391,58 @@ export class MultiplayerEngine {
     ctx.restore()
   }
 
+  /** Screen shake after our own bump, as [dx, dy], or null. */
+  currentShake() {
+    const race = this.race
+    if (race?.shakeAt == null) return null
+    const time = (performance.now() - race.shakeAt) / 1000
+    if (time < EFFECTS.bumpShakeDuration) return shakeOffset(time, EFFECTS.bumpShakeAmplitude, EFFECTS.bumpShakeDuration)
+    race.shakeAt = null
+    return null
+  }
+
+  /** Our car's state and distance to draw now, or null outside a race. */
+  raceFrame() {
+    const race = this.race
+    if (!race) return null
+    const state = race.timeline.state
+    // Smooth motion between 60 Hz steps on faster screens.
+    const fraction = state.finished ? 0 : Math.min(1, Math.max(0, (this.serverNow() - race.startAt) / STEP_MS - state.tick))
+    const lead = state.speed * STEP * fraction
+    const distance = state.distance + lead
+    this.road.distance = distance
+    this.road.prevDistance = distance
+    return { state, lead, distance }
+  }
+
+  /** The crash burst to draw now, or null. */
+  crashFrame() {
+    const { crash } = this.race
+    if (!crash) return null
+    const time = (performance.now() - crash.startedAt) / 1000
+    if (time < EFFECTS.crashDuration) return { x: crash.x, y: crash.y, time, progress: time / EFFECTS.crashDuration }
+    this.race.crash = null
+    return null
+  }
+
+  /** Our car blinks while it cannot crash after a hit. */
+  ownBlink(state) {
+    return state.ghost > 0 && Math.floor(state.ghost * 10) % 2 === 0
+  }
+
+  showsBrakes(state) {
+    return state.pedal < 0 && state.stun === 0 && !state.finished
+  }
+
   drawScene(ctx) {
     ctx.fillStyle = COLORS.background
     ctx.fillRect(0, 0, WORLD.width, WORLD.height)
 
     const race = this.race
-    if (!race) {
-      this.road.draw(ctx, 1)
-      return
-    }
-    const s = race.timeline.state
-    // Smooth motion between 60 Hz steps on faster screens.
-    const fraction = s.finished ? 0 : Math.min(1, Math.max(0, (this.serverNow() - race.startAt) / STEP_MS - s.tick))
-    const lead = s.speed * STEP * fraction
-    const distance = s.distance + lead
-    this.road.distance = distance
-    this.road.prevDistance = distance
+    const frame = this.raceFrame()
     this.road.draw(ctx, 1)
+    if (!frame) return
+    const { state: s, lead, distance } = frame
     this.drawFinishLine(ctx, distance)
 
     const enemyLead = lead * RACE_RULES.relativeSpeed
@@ -415,11 +462,9 @@ export class MultiplayerEngine {
 
     this.drawRivals(ctx, distance)
 
-    // Our car, blinking while it cannot crash after a hit.
     const tread = Math.floor(distance / TREAD_STEP) % TREAD_FRAMES
-    const blink = s.ghost > 0 && Math.floor(s.ghost * 10) % 2 === 0
     ctx.save()
-    if (blink) ctx.globalAlpha = 0.45
+    if (this.ownBlink(s)) ctx.globalAlpha = PROTECTED_ALPHA
     const lean = this.reducedMotion || !s.sliding ? 0 : this.leanOf(s)
     if (lean) {
       const cy = PLAYER_Y + RACE_RULES.playerHeight / 2
@@ -429,18 +474,15 @@ export class MultiplayerEngine {
     }
     const self = race.entrants.get(race.selfId)
     drawRacer(ctx, self?.racer ?? getRacer(), s.x, PLAYER_Y, RACE_RULES.playerWidth, RACE_RULES.playerHeight, tread)
-    if (s.pedal < 0 && s.stun === 0 && !s.finished) {
+    if (this.showsBrakes(s)) {
       drawBrakeLights(ctx, s.x, PLAYER_Y, RACE_RULES.playerWidth, RACE_RULES.playerHeight)
     }
     ctx.restore()
 
     this.drawBumps(ctx, distance)
 
-    if (race.crash) {
-      const time = (performance.now() - race.crash.startedAt) / 1000
-      if (time >= EFFECTS.crashDuration) race.crash = null
-      else drawCrash(ctx, race.crash.x, race.crash.y, time / EFFECTS.crashDuration, time)
-    }
+    const crash = this.crashFrame()
+    if (crash) drawCrash(ctx, crash.x, crash.y, crash.progress, crash.time)
   }
 
   leanOf(s) {
@@ -463,44 +505,90 @@ export class MultiplayerEngine {
     }
   }
 
-  drawRivals(ctx, myDistance) {
+/**
+   * Works out where every rival is on our road. Call once per frame: it
+   * also eases them toward their reported lane position.
+   */
+  placeRivals(myDistance) {
     const race = this.race
-    ctx.save()
-    ctx.font = 'bold 6px Rubik, system-ui, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.lineJoin = 'round'
+    const placed = race.placedRivals
+    placed.length = 0
     for (const rival of race.rivals.values()) {
       if (rival.status === 'left') continue
       const entrant = race.entrants.get(rival.id)
       if (!entrant) continue
       // Ease toward the reported lane position to hide snapshot steps.
       rival.drawX += (rival.x - rival.drawX) * 0.35
-      const offset = (this.rivalDistance(rival) - myDistance) * RACE_RULES.relativeSpeed
-      const y = PLAYER_Y - offset
-      const name = entrant.name.length > 10 ? `${entrant.name.slice(0, 9)}…` : entrant.name
+      const distance = this.rivalDistance(rival)
+      const y = PLAYER_Y - (distance - myDistance) * RACE_RULES.relativeSpeed
+      placed.push({
+        id: rival.id,
+        racer: entrant.racer,
+        name: entrant.name.length > 10 ? `${entrant.name.slice(0, 9)}…` : entrant.name,
+        x: rival.drawX,
+        y,
+        distance,
+        ahead: y < 0,
+        offScreen: y < -RACE_RULES.playerHeight || y > WORLD.height,
+        // Blink at 5 Hz while protected (visual only).
+        blink: Boolean(rival.ghost) && Math.floor(performance.now() / 100) % 2 === 0,
+      })
+    }
+    return placed
+  }
 
-      if (y < -RACE_RULES.playerHeight || y > WORLD.height) {
-        // Off screen: a marker at the edge says who is ahead or behind.
-        const ahead = y < 0
-        const markerY = ahead ? 4 : WORLD.height - 4
-        ctx.globalAlpha = 0.9
-        ctx.fillStyle = entrant.racer.colors.body
-        ctx.beginPath()
-        ctx.moveTo(rival.drawX, ahead ? markerY - 3 : markerY + 3)
-        ctx.lineTo(rival.drawX - 4, ahead ? markerY + 3 : markerY - 3)
-        ctx.lineTo(rival.drawX + 4, ahead ? markerY + 3 : markerY - 3)
-        ctx.closePath()
-        ctx.fill()
-        this.label(ctx, name, rival.drawX, ahead ? markerY + 10 : markerY - 6)
+  drawRivals(ctx, myDistance) {
+    for (const rival of this.placeRivals(myDistance)) {
+      if (rival.offScreen) continue
+      ctx.save()
+      if (rival.blink) ctx.globalAlpha = PROTECTED_ALPHA
+      drawRacer(ctx, rival.racer, rival.x, rival.y, RACE_RULES.playerWidth, RACE_RULES.playerHeight, 0)
+      ctx.restore()
+    }
+    this.drawRivalLabels(ctx, (rival) => {
+      if (!rival.offScreen) return { x: rival.x, y: rival.y - 2 }
+      return { x: rival.x, y: rival.ahead ? 4 : WORLD.height - 4 }
+    })
+  }
+
+  /**
+   * Names of the rivals last placed, and a marker at the edge for those off
+   * screen, saying who is ahead or behind. `locate(rival)` gives where the
+   * name (or the marker) goes. A name that would run into another one
+   * (cars side by side) moves up a line.
+   */
+  drawRivalLabels(ctx, locate) {
+    ctx.save()
+    ctx.font = 'bold 6px Rubik, system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.lineJoin = 'round'
+    const names = []
+    const nameAt = (rival, x, top) => {
+      const half = ctx.measureText(rival.name).width / 2 + 1
+      let y = top
+      let hit
+      // The small margin keeps rounding from counting a full line as a hit.
+      const touches = (n) => Math.abs(n.x - x) < n.half + half && Math.abs(n.y - y) < LABEL_LINE - 0.1
+      while ((hit = names.find(touches))) y = hit.y - LABEL_LINE
+      names.push({ x, y, half })
+      this.label(ctx, rival.name, x, y)
+    }
+    for (const rival of this.race.placedRivals) {
+      const { x, y } = locate(rival)
+      if (!rival.offScreen) {
+        nameAt(rival, x, y)
         continue
       }
-
-      // Blink at 5 Hz while protected (visual only).
-      const blink = rival.ghost && Math.floor(performance.now() / 100) % 2 === 0
-      ctx.globalAlpha = blink ? PROTECTED_ALPHA : 1
-      drawRacer(ctx, entrant.racer, rival.drawX, y, RACE_RULES.playerWidth, RACE_RULES.playerHeight, 0)
-      ctx.globalAlpha = 1
-      this.label(ctx, name, rival.drawX, y - 2)
+      const tip = rival.ahead ? -3 : 3
+      ctx.globalAlpha = 0.9
+      ctx.fillStyle = rival.racer.colors.body
+      ctx.beginPath()
+      ctx.moveTo(x, y + tip)
+      ctx.lineTo(x - 4, y - tip)
+      ctx.lineTo(x + 4, y - tip)
+      ctx.closePath()
+      ctx.fill()
+      nameAt(rival, x, rival.ahead ? y + 10 : y - 6)
     }
     ctx.restore()
   }

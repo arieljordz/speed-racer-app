@@ -4,7 +4,7 @@ import { ENEMY_MODELS } from '../render/sprites.js'
 import { formatRaceTime, ordinal, ROOM_CODE_PATTERN } from '../../components/multiplayer/format.js'
 import { loadIdentity, MP_STORAGE_KEY, MP_TOKEN_KEY } from '../../services/multiplayerClient.js'
 import { MultiplayerEngine } from './MultiplayerEngine.js'
-import { RACE_RULES, RacerTimeline, cloneRacerState, laneX } from './raceSim.js'
+import { PLAYER_Y, RACE_RULES, RacerTimeline, cloneRacerState, laneX } from './raceSim.js'
 
 const STEP_MS = RACE_RULES.step * 1000
 
@@ -127,6 +127,41 @@ describe('MultiplayerEngine', () => {
     const ctx = new Proxy({}, { get: (target, key) => (key in target ? target[key] : () => {}), set: (target, key, value) => ((target[key] = value), true) })
     engine.drawBumps(ctx, 0)
     expect(engine.race.bumps).toEqual([])
+  })
+
+  it('hands the drawing to a view, and takes it back', () => {
+    const { engine, info } = makeEngine()
+    const ctx = {}
+    engine.ctx = ctx
+    engine.startRace(info, 'me')
+    const calls = []
+    engine.setView({ render: (...args) => calls.push(args) })
+    expect(calls).toEqual([[engine, 1, ctx]])
+  })
+
+  it('places rivals on our road by their distance ahead or behind', () => {
+    const { engine, info } = makeEngine()
+    const others = ['near', 'far', 'gone'].map((id) => ({ id, name: 'A very long name', racerId: 'coupe' }))
+    engine.startRace({ ...info, entrants: [info.entrants[0], ...others] }, 'me')
+    const player = (id, distance, status = 'racing') => ({ id, tick: 1, lane: 1, x: laneX(1), distance, speed: 0, ghost: false, bumps: 0, status })
+    engine.applySnapshot({ raceId: 'r1', players: [player('near', 1040), player('far', 5000), player('gone', 1000, 'left')] })
+
+    const [near, far, ...rest] = engine.placeRivals(1000)
+    expect(rest).toEqual([])
+    expect(near).toMatchObject({ id: 'near', name: 'A very lo…', x: laneX(1), offScreen: false, blink: false })
+    expect(near.y).toBeCloseTo(PLAYER_Y - 40 * RACE_RULES.relativeSpeed)
+    expect(far).toMatchObject({ id: 'far', offScreen: true, ahead: true })
+  })
+
+  it('moves a name up one line when cars are side by side', () => {
+    const { engine, info } = makeEngine()
+    engine.startRace(info, 'me')
+    const rival = (id, x, y) => ({ id, name: id, x, y, offScreen: false })
+    engine.race.placedRivals.push(rival('a', 50, 100), rival('b', 70, 99.6), rival('c', 150, 100))
+    const drawn = {}
+    const ctx = { save() {}, restore() {}, strokeText() {}, measureText: () => ({ width: 30 }), fillText: (text, x, y) => (drawn[text] = y) }
+    engine.drawRivalLabels(ctx, ({ x, y }) => ({ x, y }))
+    expect(drawn).toEqual({ a: 100, b: 93, c: 100 })
   })
 
   it('shakes the screen when we are bumped, unless motion is reduced', () => {

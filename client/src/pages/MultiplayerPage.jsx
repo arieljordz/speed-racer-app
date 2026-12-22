@@ -182,7 +182,7 @@ export function MultiplayerPage({ apiUrl, initialCode, onExit }) {
       // so the road does not jump while you watch others finish.
       data-strip={racing ? '' : undefined}
     >
-      <GameCanvas engine={engine}>
+      <GameCanvas engine={engine} view="race">
         {racing && (
           <>
             <RaceHUD
