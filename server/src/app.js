@@ -1,6 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+import { createClientApp, hasClientBuild } from './middleware/clientApp.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 import { createApiRouter } from './routes/index.js'
 
@@ -9,6 +10,10 @@ export function createApp(config) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', config.trustProxy)
+
+  // The game itself, when there is a build to serve. It comes first so page
+  // and file requests skip the API's CORS check, headers and rate limits.
+  if (hasClientBuild(config.clientDir)) app.use(createClientApp(config.clientDir))
 
   app.use(helmet())
   app.use(

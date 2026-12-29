@@ -1,5 +1,9 @@
 // Reads and validates configuration from environment variables. Secrets
 // never have defaults in production: the server refuses to start instead.
+import { fileURLToPath } from 'node:url'
+
+// Where `npm run build` in client/ puts the built frontend.
+const CLIENT_DIR = fileURLToPath(new URL('../../../client/dist', import.meta.url))
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me-0123456789'
 
@@ -46,6 +50,9 @@ export function loadConfig(env = process.env) {
     jwtSecret,
     jwtExpiresIn: env.JWT_EXPIRES_IN ?? '7d',
     corsOrigins,
+    // In production the server also serves the built frontend, if there is
+    // one. In development it is always API-only (Vite serves the frontend).
+    clientDir: isProduction ? CLIENT_DIR : null,
     // Number of reverse proxies in front of the app (Render uses one), so
     // rate limiting sees the real client IP.
     trustProxy: Number(env.TRUST_PROXY ?? (isProduction ? 1 : 0)),

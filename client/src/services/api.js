@@ -1,6 +1,6 @@
 // Client for the Speed Racer API. Online features are optional: when
 // VITE_API_URL is not set, isConfigured is false and the game stays fully
-// local.
+// local. VITE_API_URL=/ means the API is on the same address as the game.
 
 export class ApiError extends Error {
   /**
@@ -25,10 +25,12 @@ export class ApiError extends Error {
 const DEFAULT_TIMEOUT_MS = 20_000
 
 export function createApi({ baseUrl = '', fetchImpl = (...args) => globalThis.fetch(...args), timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const isConfigured = Boolean(baseUrl)
+  // '/' becomes '', so requests go to the relative path /api/...
   const base = baseUrl.replace(/\/+$/, '')
 
   async function request(path, { method = 'GET', body, token } = {}) {
-    if (!base) throw new ApiError('Online features are not set up.', { code: 'not_configured' })
+    if (!isConfigured) throw new ApiError('Online features are not set up.', { code: 'not_configured' })
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -61,7 +63,7 @@ export function createApi({ baseUrl = '', fetchImpl = (...args) => globalThis.fe
   }
 
   return {
-    isConfigured: Boolean(base),
+    isConfigured,
     /**
      * Wakes a sleeping server (free hosting tiers spin down when idle) so
      * it is ready by the time a run ends. Never throws.

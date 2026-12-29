@@ -78,14 +78,14 @@ deliberate, documented alternative.
 
 ### Deployment
 
-- Frontend: Vercel
-- Backend: Render
+- Frontend and backend: one Render web service (the server also serves
+  the built frontend)
 - Database: MongoDB Atlas
 
 ### Repository layout
 
 `client/` and `server/` are **separate npm projects**, each with its own
-`package.json`, so each can be deployed independently. Do not set up npm
+`package.json` and no shared dependencies. Do not set up npm
 workspaces unless there is a clear need.
 
 Do not introduce TypeScript, a different frontend framework, a separate
@@ -672,12 +672,19 @@ Playwright runs every test on five device profiles (desktop, phone
 portrait and landscape, small phone, tablet). Stop any server already on
 port 4173 first, or Playwright reuses it and tests a stale build.
 
-Deployment: `client/vercel.json` (Vercel, root directory `client`) and
-`render.yaml` (Render Blueprint for `server/`). Setup steps and all
-environment variables are in `DEPLOYMENT.md`; keep it current when
-either changes. The production Content Security Policy is generated in
-`client/vite.config.js` from `VITE_API_URL`: if the app starts loading
-anything from another origin, update it there.
+Deployment: `render.yaml` (Render Blueprint, one web service). In
+production the server also serves `client/dist`
+(`server/src/middleware/clientApp.js`) when a build exists; in development,
+or without a build, it is API-only. The client is built with
+`VITE_API_URL=/`, so it calls `/api` on its own address. Page addresses
+return `index.html`; unknown API addresses, missing files, dotfiles and
+malformed addresses must stay real 404s. Setup steps and all environment
+variables are in `DEPLOYMENT.md`; keep it current when `render.yaml`
+changes. `client/vercel.json` is only for hosting the offline-only game.
+The production Content Security Policy is in two places, and the browser
+applies both: `client/vite.config.js` (in `index.html`) and
+`clientApp.js` (a header). If the app starts loading anything from another
+origin, update both.
 
 ## 13. Development workflow for Claude Code
 

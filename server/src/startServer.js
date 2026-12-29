@@ -5,6 +5,7 @@ import './models/Race.js'
 import './models/Score.js'
 import './models/User.js'
 import { loadConfig } from './config/env.js'
+import { hasClientBuild } from './middleware/clientApp.js'
 import { attachMultiplayer } from './realtime/MultiplayerServer.js'
 
 /**
@@ -22,7 +23,8 @@ export async function startServer(config = loadConfig()) {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   const multiplayer = attachMultiplayer(server, config)
-  console.log(`Speed Racer API listening on port ${config.port} (${config.nodeEnv})`)
+  const serving = hasClientBuild(config.clientDir) ? 'API and game' : 'API'
+  console.log(`Speed Racer ${serving} listening on port ${config.port} (${config.nodeEnv})`)
 
   return async function stop() {
     await multiplayer.close()

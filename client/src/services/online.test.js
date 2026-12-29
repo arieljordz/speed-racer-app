@@ -27,6 +27,14 @@ describe('api client', () => {
     await expect(api.leaderboard()).rejects.toMatchObject({ code: 'not_configured' })
   })
 
+  it('calls a relative path when the API is on the same address', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { entries: [] }))
+    const api = createApi({ baseUrl: '/', fetchImpl })
+    expect(api.isConfigured).toBe(true)
+    await api.leaderboard()
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/leaderboard?limit=10')
+  })
+
   it('sends JSON and the bearer token', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(201, { rank: 1 }))
     const api = createApi({ baseUrl: 'https://api.example/', fetchImpl })

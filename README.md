@@ -9,13 +9,14 @@ Scores, Settings), chiptune sound effects and music, pixel-art cars and
 scenery, and crash and score effects. It installs as an app and plays
 offline after the first visit. Phase 5 added an optional online layer:
 accounts, player stats and a global leaderboard. Phase 6 prepared the
-release: deployment config for Vercel and Render, a production Content
+release: deployment config for Render, a production Content
 Security Policy, and tests on desktop, tablet and phones in portrait and
 landscape.
 
-**Deploying:** see [DEPLOYMENT.md](DEPLOYMENT.md) for MongoDB Atlas,
-Render and Vercel setup, every environment variable, and a checklist for
-the live site.
+**Deploying:** see [DEPLOYMENT.md](DEPLOYMENT.md) for MongoDB Atlas and
+Render setup, every environment variable, and a checklist for the live
+site. In production one Render web service serves the game, the API and
+multiplayer from one address.
 
 ## Install and offline play
 
@@ -156,7 +157,8 @@ race.
   `client/src/game/` and does not depend on React.
 - `server/`: Express + MongoDB (Mongoose) API for accounts, player stats
   and the global leaderboard, plus Socket.IO multiplayer
-  (`server/src/realtime/`, `server/src/race/`).
+  (`server/src/realtime/`, `server/src/race/`). In production it also
+  serves the built front end from `client/dist`.
 
 See [CLAUDE.md](CLAUDE.md) for the full specification, architecture rules
 and roadmap.

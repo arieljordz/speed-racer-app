@@ -9,6 +9,8 @@ export class HttpError extends Error {
 }
 
 export function notFound(req, res) {
+  // A file missing now may exist after the next deploy.
+  res.set('Cache-Control', 'no-store')
   res.status(404).json({ error: 'not_found', message: 'Route not found' })
 }
 
@@ -28,6 +30,12 @@ export function errorHandler(err, req, res, _next) {
     const field = Object.keys(err.keyPattern ?? {})[0] ?? 'value'
     const name = field.replace(/Lower$/, '')
     return res.status(409).json({ error: 'conflict', message: `That ${name} is already taken`, details: { field: name } })
+  }
+  // Bad requests caught by Express itself, such as a failed If-Match on a
+  // file. The file's own long cache time must not apply to the error.
+  if (err.status >= 400 && err.status < 500) {
+    res.set('Cache-Control', 'no-store')
+    return res.status(err.status).json({ error: 'bad_request', message: 'That request was not valid' })
   }
 
   console.error(err)

@@ -8,12 +8,13 @@ const THEME_COLOR = '#0b0d17'
 /**
  * Adds a Content Security Policy to the production index.html. The page
  * has no inline scripts or styles, so everything is limited to this site,
- * plus the API origin when online features are enabled. (The dev server
+ * plus the API origin when the API is on another address. (VITE_API_URL=/
+ * means this address, which 'self' covers, WebSocket included. The dev server
  * needs inline scripts and websockets, so this is build-only.)
  */
 function contentSecurityPolicy(apiUrl) {
   const connect = ["'self'"]
-  if (apiUrl) {
+  if (apiUrl && apiUrl !== '/') {
     const api = new URL(apiUrl)
     connect.push(api.origin)
     // Multiplayer uses a WebSocket to the same host.
@@ -77,6 +78,8 @@ export default defineConfig(({ mode }) => ({
         // the first visit.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         navigateFallback: 'index.html',
+        // Never answer API or file addresses with the cached page.
+        navigateFallbackDenylist: [/^\/(api|socket\.io)(\/|\?|$)/i, /^[^?]*\.[^/?]*(\?|$)/],
         cleanupOutdatedCaches: true,
       },
     }),

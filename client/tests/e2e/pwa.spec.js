@@ -70,6 +70,18 @@ test('launches and plays offline after the first visit', async ({ page, context 
   await context.setOffline(false)
 })
 
+test('answers pages from the cache, but never API or file addresses', async ({ page }) => {
+  await waitForServiceWorkerControl(page)
+  for (const [url, cached] of [
+    ['/some/page', true],
+    ['/api/health', false],
+    ['/missing.png', false],
+  ]) {
+    const response = await page.goto(url)
+    expect(response.fromServiceWorker(), url).toBe(cached)
+  }
+})
+
 test('hides notices while a menu panel is open', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Ready to play offline.')).toBeVisible({ timeout: 15_000 })
