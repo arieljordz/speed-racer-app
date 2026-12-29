@@ -77,19 +77,21 @@ visited before starts at once from the offline cache, and the game wakes
 the server in the background. Every deploy restarts the server, which ends
 races in progress.
 
-### Visitor limits and `TRUST_PROXY`
+### Visitor limits
 
-The API limits requests per visitor address, which it reads from the
-`X-Forwarded-For` header. `TRUST_PROXY` is how many proxies to skip there.
-Too low, and visitors share the count of one of Render's own proxies; too
-high, and a visitor can fake the header to get a new count.
+The API limits requests per visitor. In production it reads the visitor's
+address from `cf-connecting-ip`, which Cloudflare (in front of every Render
+service) sets itself. `TRUST_PROXY` only matters if that header is missing:
+on this service, counting proxies gave the addresses of Render's own
+internal proxies, so visitors shared limits.
 
-Checked on the live service on 2026-12-30: **`1` is too low**. It counts
-Render's internal `10.x` proxies. To check a value, request
-`/api/leaderboard` several times and compare the `pk` part of the
-`RateLimit-Policy` response header, which stands for the address counted. It
-must stay the same on every request from one visitor, also when the request
-sends a made-up `X-Forwarded-For`, and differ on another network.
+If you move to a host without Cloudflare, change `visitorIpHeader` in
+`server/src/config/env.js`: elsewhere a visitor could fake this header.
+
+To check it, request `/api/leaderboard` several times and compare the `pk`
+part of the `RateLimit-Policy` response header, which stands for the address
+counted. It must stay the same on every request from one visitor, also when
+the request sends a made-up `X-Forwarded-For`, and differ on another network.
 
 ## 3. Check the live site
 
@@ -101,7 +103,7 @@ sends a made-up `X-Forwarded-For`, and differ on another network.
 - [ ] `/some/page` opens the game; `/api/nope`, `/nope.png` and `/.env`
       return 404. (Render itself answers some broken addresses, such as
       `/%E0%A4%A`, with a 520 or 400 before they reach the app.)
-- [ ] Visitor limits count visitors (see `TRUST_PROXY` above).
+- [ ] Visitor limits count visitors (see *Visitor limits* above).
 - [ ] "Ready to play offline" appears. Turn on airplane mode (or DevTools
       → Network → Offline), reload: the game still starts and plays.
 - [ ] Install it: Chrome/Edge install icon; Android *Install app*; iOS
@@ -126,7 +128,7 @@ sends a made-up `X-Forwarded-For`, and differ on another network.
 | `NODE_ENV`         | In production   | `development`                                  | `production` turns on the checks above          |
 | `PORT`             | No              | `4000` (Render sets its own)                   | Listening port                                  |
 | `JWT_EXPIRES_IN`   | No              | `7d`                                           | How long a sign-in lasts                        |
-| `TRUST_PROXY`      | No              | `1` in production, else `0`                    | Proxies in front, so rate limits see real IPs   |
+| `TRUST_PROXY`      | No              | `1` in production, else `0`                    | Proxies in front; a fallback for rate limits    |
 | `RATE_LIMIT_AUTH`  | No              | `20` per 15 min                                | Sign-in and sign-up attempts per IP             |
 | `RATE_LIMIT_SCORES`| No              | `30` per min                                   | Score posts per IP                              |
 | `RATE_LIMIT_READS` | No              | `120` per min                                  | Profile and leaderboard reads per IP            |

@@ -433,7 +433,10 @@ Security requirements:
 - Validate and sanitize API input.
 - Use environment variables for secrets and database credentials.
 - Configure CORS for known frontend origins.
-- Add rate limiting to public authentication and score endpoints.
+- Add rate limiting to public authentication and score endpoints. Limits
+  count visitors by Cloudflare's `cf-connecting-ip` header in production
+  only (`visitorIpHeader` in `server/src/config/env.js`); it can be faked
+  on a host without Cloudflare.
 - Validate score submissions and apply reasonable anti-abuse checks (for
   example, reject scores that are impossible for the reported duration).
 - Never expose database credentials or JWT secrets in frontend code.

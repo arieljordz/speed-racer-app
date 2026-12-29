@@ -17,9 +17,9 @@ import { validate } from '../middleware/validate.js'
 export function createApiRouter(config) {
   const router = Router()
   const auth = createAuthController(config)
-  const authLimiter = createRateLimiter(config.rateLimits.auth)
-  const scoreLimiter = createRateLimiter(config.rateLimits.scores)
-  const readLimiter = createRateLimiter(config.rateLimits.reads)
+  const authLimiter = createRateLimiter(config.rateLimits.auth, config.visitorIpHeader)
+  const scoreLimiter = createRateLimiter(config.rateLimits.scores, config.visitorIpHeader)
+  const readLimiter = createRateLimiter(config.rateLimits.reads, config.visitorIpHeader)
 
   // Used by Render's health check and the client's warm-up ping. Reports
   // 503 while the database is unreachable so the host can see the problem.

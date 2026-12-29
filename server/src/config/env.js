@@ -53,8 +53,12 @@ export function loadConfig(env = process.env) {
     // In production the server also serves the built frontend, if there is
     // one. In development it is always API-only (Vite serves the frontend).
     clientDir: isProduction ? CLIENT_DIR : null,
-    // Number of reverse proxies in front of the app (Render uses one), so
-    // rate limiting sees the real client IP.
+    // Render's traffic comes through Cloudflare, which puts the visitor's
+    // address in this header itself. Rate limits use it in production only:
+    // anywhere else, anyone could send it.
+    visitorIpHeader: isProduction ? 'cf-connecting-ip' : null,
+    // Number of reverse proxies in front of the app. Rate limits fall back
+    // to the address this gives when the header above is missing.
     trustProxy: Number(env.TRUST_PROXY ?? (isProduction ? 1 : 0)),
     multiplayer: {
       // Also capped at the lane count (one starting lane each), see MultiplayerServer.
