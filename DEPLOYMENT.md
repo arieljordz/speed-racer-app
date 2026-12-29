@@ -1,5 +1,7 @@
 # Deploying Speed Racer
 
+**Live:** https://speed-racer-app.onrender.com (game, API and multiplayer).
+
 Two free-tier services, set up in this order:
 
 1. **MongoDB Atlas**: the database.
@@ -57,7 +59,7 @@ Environment variables: `NODE_ENV=production`, `NODE_VERSION=24`,
 table below).
 
 1. `CORS_ORIGINS` is the service's **own** address, for example
-   `https://speed-racer.onrender.com`. Enter the address you expect from
+   `https://speed-racer-app.onrender.com`. Enter the address you expect from
    the service name, then compare it with the real one after the first
    deploy and correct it if they differ. While it is wrong the pages work,
    but multiplayer cannot connect.
@@ -75,13 +77,19 @@ visited before starts at once from the offline cache, and the game wakes
 the server in the background. Every deploy restarts the server, which ends
 races in progress.
 
-### Moving from two services
+### Visitor limits and `TRUST_PROXY`
 
-The game used to be a separate static site with the API on another
-address. Keep both old services until the new one passes the checks below.
-Local scores, settings, sign-ins and installed apps belong to the old
-address and do not move; accounts and their scores are in the database and
-do. Players on the old and new addresses cannot race each other.
+The API limits requests per visitor address, which it reads from the
+`X-Forwarded-For` header. `TRUST_PROXY` is how many proxies to skip there.
+Too low, and visitors share the count of one of Render's own proxies; too
+high, and a visitor can fake the header to get a new count.
+
+Checked on the live service on 2026-12-30: **`1` is too low**. It counts
+Render's internal `10.x` proxies. To check a value, request
+`/api/leaderboard` several times and compare the `pk` part of the
+`RateLimit-Policy` response header, which stands for the address counted. It
+must stay the same on every request from one visitor, also when the request
+sends a made-up `X-Forwarded-For`, and differ on another network.
 
 ## 3. Check the live site
 
@@ -91,7 +99,9 @@ do. Players on the old and new addresses cannot race each other.
       rank, and **High scores → Global** lists it.
 - [ ] Reload: you stay signed in.
 - [ ] `/some/page` opens the game; `/api/nope`, `/nope.png` and `/.env`
-      return 404.
+      return 404. (Render itself answers some broken addresses, such as
+      `/%E0%A4%A`, with a 520 or 400 before they reach the app.)
+- [ ] Visitor limits count visitors (see `TRUST_PROXY` above).
 - [ ] "Ready to play offline" appears. Turn on airplane mode (or DevTools
       → Network → Offline), reload: the game still starts and plays.
 - [ ] Install it: Chrome/Edge install icon; Android *Install app*; iOS

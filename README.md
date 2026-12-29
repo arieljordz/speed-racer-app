@@ -1,5 +1,7 @@
 # Speed Racer
 
+**Play:** https://speed-racer-app.onrender.com
+
 A pixel-art, top-down arcade lane racer built as a Progressive Web App.
 Dodge traffic across four lanes; the road keeps getting faster.
 
