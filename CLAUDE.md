@@ -674,6 +674,10 @@ in `server/.env` to race alone.
 Playwright runs every test on five device profiles (desktop, phone
 portrait and landscape, small phone, tablet). Stop any server already on
 port 4173 first, or Playwright reuses it and tests a stale build.
+Tests run one at a time (`workers: 1` in `playwright.config.js`) so the PC
+stays responsive; keep it that way. For a shorter run, pick one device or
+file: `npm run test:e2e -- --project=desktop` or
+`npm run test:e2e -- tests/e2e/controls.spec.js`.
 
 Deployment: `render.yaml` (Render Blueprint, one web service). In
 production the server also serves `client/dist`
