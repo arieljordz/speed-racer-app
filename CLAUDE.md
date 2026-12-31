@@ -371,6 +371,10 @@ changing its structure.
 - Do not make gameplay depend on API availability.
 - Use the `prompt` update strategy: tell the user when a new version is
   available and let them reload, rather than interrupting an active game.
+- The main menu shows an Install button beside Play only when the game can
+  be installed (`pwa/installPrompt.js`): it opens the browser's dialog
+  (Chrome, Edge), or shows the Share menu steps on iPhone and iPad. It is
+  hidden once installed and in browsers that offer neither.
 - Test installability and offline behavior in supported browsers.
 - Do not claim that first-time use works offline before assets have been
   cached.

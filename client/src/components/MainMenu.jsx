@@ -1,14 +1,15 @@
-import { GearIcon, HelpIcon, PlayIcon, TrophyIcon, UserIcon, UsersIcon } from './icons.jsx'
+import { GearIcon, HelpIcon, InstallIcon, PlayIcon, TrophyIcon, UserIcon, UsersIcon } from './icons.jsx'
 import { RacerThumbnail } from './RacerThumbnail.jsx'
 
 // The [@media(max-height:420px)] variants tighten the layout on short
 // screens (landscape phones) so it fits without scrolling. Every button
 // keeps its full 48px touch height.
 /**
- * Title screen: one big Play button, Multiplayer below it, the selected
- * racer as a shortcut to the Garage, and labelled icon tiles for the rest.
+ * Title screen: one big Play button (with Install beside it when the game
+ * can be installed), Multiplayer below it, the selected racer as a shortcut
+ * to the Garage, and labelled icon tiles for the rest.
  */
-export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, onHowToPlay, onHighScores, onSettings, onAccount, username }) {
+export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, onHowToPlay, onHighScores, onSettings, onAccount, onInstall, username }) {
   return (
     <section
       aria-labelledby="main-menu-title"
@@ -58,10 +59,18 @@ export function MainMenu({ bestScore, racer, onStart, onMultiplayer, onGarage, o
           </button>
         )}
 
-        <button type="button" autoFocus onClick={onStart} className="menu-button min-h-14 text-2xl">
-          <PlayIcon />
-          Play
-        </button>
+        {/* Install shares Play's row: short screens have no room for another. */}
+        <div className="flex gap-2">
+          <button type="button" autoFocus onClick={onStart} className="menu-button min-h-14 min-w-0 flex-1 px-2 text-[clamp(1.125rem,12cqw,1.5rem)] @max-[240px]:[&>svg]:hidden">
+            <PlayIcon />
+            Play
+          </button>
+          {onInstall && (
+            <div className="grid w-16 shrink-0 @max-[240px]:w-14">
+              <MenuTile icon={<InstallIcon />} label="Install" onClick={onInstall} />
+            </div>
+          )}
+        </div>
 
         {onMultiplayer && (
           <button type="button" onClick={onMultiplayer} className="menu-button-sky">

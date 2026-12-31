@@ -166,3 +166,17 @@ export const ChevronRightIcon = (p) => (
     <path d="M9 5l7 7-7 7" />
   </Icon>
 )
+
+export const InstallIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 4v10.5M7 10l5 5 5-5" />
+    <path d="M4.5 16v4h15v-4" />
+  </Icon>
+)
+
+export const ShareIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 15V3.5M8 7l4-4 4 4" />
+    <path d="M8 10.5H5.5V21h13V10.5H16" />
+  </Icon>
+)

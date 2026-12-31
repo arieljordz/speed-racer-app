@@ -6,17 +6,20 @@ import { GameOver } from '../components/GameOver.jsx'
 import { Garage } from '../components/Garage.jsx'
 import { HighScores } from '../components/HighScores.jsx'
 import { HowToPlay } from '../components/HowToPlay.jsx'
+import { InstallHelp } from '../components/InstallHelp.jsx'
 import { MainMenu } from '../components/MainMenu.jsx'
 import { LoadingRace } from '../components/LoadingRace.jsx'
 import { MobileControls } from '../components/MobileControls.jsx'
 import { PauseOverlay } from '../components/PauseOverlay.jsx'
 import { SettingsPanel } from '../components/SettingsPanel.jsx'
 import { UpdatePrompt } from '../components/UpdatePrompt.jsx'
+import { INSTALL_METHOD } from '../pwa/installPrompt.js'
 import { canShowPwaNotice } from '../pwa/updatePolicy.js'
 import { GAME_EVENT, GAME_STATE } from '../game/engine/GameEngine.js'
 import { RENDERER_STATUS } from '../game/render/rendererStatus.js'
 import { useAccount } from '../hooks/useAccount.js'
 import { useGameEngine } from '../hooks/useGameEngine.js'
+import { useInstallPrompt } from '../hooks/useInstallPrompt.js'
 import { useRacer } from '../hooks/useRacer.js'
 import { useIsTouchDevice, usePrefersReducedMotion } from '../hooks/useMediaQuery.js'
 import { useSettings } from '../hooks/useSettings.js'
@@ -27,7 +30,14 @@ import { submitRun } from '../services/scoreSync.js'
 
 const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 
-const PANEL = { garage: 'garage', howToPlay: 'howToPlay', highScores: 'highScores', settings: 'settings', account: 'account' }
+const PANEL = {
+  garage: 'garage',
+  howToPlay: 'howToPlay',
+  highScores: 'highScores',
+  settings: 'settings',
+  account: 'account',
+  install: 'install',
+}
 
 export function GamePage({ onMultiplayer }) {
   const [audio] = useState(() => new AudioService())
@@ -46,6 +56,7 @@ export function GamePage({ onMultiplayer }) {
   const [startWhenReady, setStartWhenReady] = useState(false)
   const isTouch = useIsTouchDevice()
   const reducedMotion = usePrefersReducedMotion()
+  const { method: installMethod, install } = useInstallPrompt()
   const account = useAccount(api)
   const { racer, chooseRacer } = useRacer({ api, account })
   // Counts runs so a slow score upload cannot update a later run's screen.
@@ -169,6 +180,12 @@ export function GamePage({ onMultiplayer }) {
     engine.returnToMenu()
   }
 
+  const onInstall = () => {
+    if (installMethod === INSTALL_METHOD.iosShare) return openPanel(PANEL.install)
+    audio.play('select')
+    install()
+  }
+
   const showHud = gameState !== GAME_STATE.ready
   // Touch controls show only during a run (paused and the crash included).
   const inRun = gameState === GAME_STATE.running || gameState === GAME_STATE.paused || gameState === GAME_STATE.crashing
@@ -197,6 +214,7 @@ export function GamePage({ onMultiplayer }) {
       overlay = <HighScores topScores={scores.topScores} api={api} session={account.session} onBack={closePanel} />
     else if (activePanel === PANEL.account) overlay = <AccountPanel account={account} onBack={closePanel} />
     else if (activePanel === PANEL.settings) overlay = settingsPanel
+    else if (activePanel === PANEL.install) overlay = <InstallHelp onBack={closePanel} />
     else
       overlay = (
         <MainMenu
@@ -215,6 +233,7 @@ export function GamePage({ onMultiplayer }) {
           onHighScores={() => openPanel(PANEL.highScores)}
           onSettings={() => openPanel(PANEL.settings)}
           onAccount={account.isConfigured ? () => openPanel(PANEL.account) : undefined}
+          onInstall={installMethod ? onInstall : undefined}
           username={account.user?.username}
         />
       )

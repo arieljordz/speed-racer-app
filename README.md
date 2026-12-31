@@ -25,6 +25,9 @@ multiplayer from one address.
 Speed Racer is a Progressive Web App. After the first visit the whole
 game is cached, and a "Ready to play offline" notice appears.
 
+The main menu shows an **Install** button when the browser allows it. You
+can also install from the browser itself:
+
 - **Desktop Chrome or Edge:** use the install icon in the address bar.
 - **Android Chrome:** menu → *Add to Home screen* / *Install app*.
 - **iPhone/iPad Safari:** Share → *Add to Home Screen*.
