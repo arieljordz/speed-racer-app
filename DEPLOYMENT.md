@@ -74,7 +74,8 @@ table below).
 The free tier sleeps after 15 minutes without traffic and takes about a
 minute to wake. A first-time visitor waits for that; anyone who has
 visited before starts at once from the offline cache, and the game wakes
-the server in the background. Every deploy restarts the server, which ends
+the server in the background. If that takes more than 4 seconds, or fails,
+a notice by the game says so and the game keeps trying by itself. Every deploy restarts the server, which ends
 races in progress.
 
 ### Visitor limits

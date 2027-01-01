@@ -12,6 +12,8 @@ export function useAccount(api = defaultApi) {
   const [profile, setProfile] = useState(null)
   // The sync in progress, so overlapping calls cannot post a queued run twice.
   const syncing = useRef(null)
+  // Cancels loading the profile when the session ends or the page closes.
+  const sessionSignal = useRef(null)
 
   const signOut = useCallback(() => {
     clearSession()
@@ -30,18 +32,27 @@ export function useAccount(api = defaultApi) {
   const signIn = async (login, password) => startSession(await api.login(login, password))
   const register = async (account) => startSession(await api.register(account))
 
-  /** Sends queued runs, then reloads the profile. Signs out on an expired session. */
+  /** Loads the profile and sends queued runs. Signs out on an expired session. */
   const sync = useCallback(() => {
     if (!session) return Promise.resolve()
     if (syncing.current) return syncing.current
+    const signal = sessionSignal.current
     syncing.current = (async () => {
       try {
-        await flushPending({ api, session })
-        const data = await api.me(session.token)
-        setProfile({ player: data.player, rank: data.rank })
+        const loadProfile = async () => {
+          const data = await api.me(session.token, { signal })
+          if (!signal?.aborted) setProfile({ player: data.player, rank: data.rank })
+        }
+        // First, because it waits until the server answers: queued runs are
+        // sent only once, so they must not go to a sleeping server.
+        await loadProfile()
+        if (signal?.aborted) return
+        const posted = await flushPending({ api, session })
+        if (posted > 0) await loadProfile()
       } catch (error) {
+        if (signal?.aborted) return
         if (error instanceof ApiError && error.status === 401) signOut()
-        // Offline or server asleep: keep the cached session and try later.
+        // Server trouble: keep the cached session and try later.
       } finally {
         syncing.current = null
       }
@@ -52,12 +63,17 @@ export function useAccount(api = defaultApi) {
   // Wake the API once on load, signed in or not, so the first score post
   // or leaderboard view does not wait for a cold start.
   useEffect(() => {
-    if (api.isConfigured && navigator.onLine !== false) api.warmUp()
+    if (!api.isConfigured) return undefined
+    const controller = new AbortController()
+    api.warmUp({ signal: controller.signal })
+    return () => controller.abort()
   }, [api])
 
   // Sync when signed in and whenever the connection comes back.
   useEffect(() => {
     if (!session) return undefined
+    const controller = new AbortController()
+    sessionSignal.current = controller.signal
     const timer = setTimeout(sync, 0)
     // Also retry when the player comes back to the app: the server may have
     // been asleep or down while the browser itself stayed online.
@@ -65,6 +81,7 @@ export function useAccount(api = defaultApi) {
     window.addEventListener('online', sync)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      controller.abort()
       clearTimeout(timer)
       window.removeEventListener('online', sync)
       document.removeEventListener('visibilitychange', onVisible)

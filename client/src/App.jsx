@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { GamePage } from './pages/GamePage.jsx'
+import { ServerNotice } from './components/ServerNotice.jsx'
 import { ROOM_CODE_PATTERN } from './components/multiplayer/format.js'
 import { api } from './services/api.js'
 
@@ -55,6 +56,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <ServerNotice />
       {mode === 'multiplayer' ? (
         <Suspense fallback={<p className="p-4 text-center text-white uppercase">Loading multiplayer…</p>}>
           <MultiplayerPage apiUrl={API_URL} initialCode={initialCode} onExit={() => setMode('classic')} />

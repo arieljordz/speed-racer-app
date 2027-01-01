@@ -4,7 +4,7 @@ import { UPDATE_CHECK_INTERVAL_MS } from '../pwa/updatePolicy.js'
 /**
  * Registers the service worker and shows two notices:
  * - "Ready to play offline" once the game has been cached.
- * - "Update available" when a new version is waiting. The new version is
+ * - "A new version is ready" when a new version is waiting. The new version is
  *   only applied when the player chooses, never during a run.
  *
  * @param {{ visible: boolean }} props  false while a run is in progress;
@@ -45,7 +45,7 @@ export function UpdatePrompt({ visible }) {
             onClick={() => updateServiceWorker(true)}
             className="small-button bg-primary text-ink hover:bg-primary-light"
           >
-            Update
+            Reload
           </button>
         )}
         <button

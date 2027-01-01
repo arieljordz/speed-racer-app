@@ -375,6 +375,12 @@ changing its structure.
   be installed (`pwa/installPrompt.js`): it opens the browser's dialog
   (Chrome, Edge), or shows the Share menu steps on iPhone and iPad. It is
   hidden once installed and in browsers that offer neither.
+- Free hosting puts the server to sleep. Every API GET goes through
+  `services/serverWake.js`, which retries until the server answers;
+  `ServerNotice` shows one message above the game (beside it on wide
+  screens), hidden during a run or race. Requests that change data are never retried automatically. Keep the
+  API timeout above the server's wake-up time (about a minute), and do not
+  add a ping that keeps it awake.
 - Test installability and offline behavior in supported browsers.
 - Do not claim that first-time use works offline before assets have been
   cached.

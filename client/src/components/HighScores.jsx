@@ -83,14 +83,13 @@ function GlobalScores({ api, session }) {
   const [state, setState] = useState({ key: null, data: null, error: null })
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     api
-      .leaderboard({ token, limit: 10 })
-      .then((data) => !cancelled && setState({ key: token, data, error: null }))
-      .catch((error) => !cancelled && setState({ key: token, data: null, error: error.message }))
-    return () => {
-      cancelled = true
-    }
+      .leaderboard({ token, limit: 10, signal })
+      .then((data) => !signal.aborted && setState({ key: token, data, error: null }))
+      .catch((error) => !signal.aborted && setState({ key: token, data: null, error: error.message }))
+    return () => controller.abort()
   }, [api, token])
 
   const loaded = state.key === token && (state.data || state.error)

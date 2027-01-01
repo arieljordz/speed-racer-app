@@ -112,10 +112,26 @@ body {
 }
 
 .app-shell {
+  display: flex;
+  flex-direction: column;
   height: 100dvh;
   box-sizing: border-box;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
     max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+}
+
+/* Wide screens: in the empty corner left of the game, as short ones have no
+   height to spare. Otherwise it is a row above the game. */
+@media (min-aspect-ratio: 4/3) {
+  .server-notice {
+    position: absolute;
+    max-width: min(20rem, calc((100vw - 100dvh * 9 / 16) / 2 - 1.25rem));
+  }
+}
+
+/* Not during a run or race: the game must not change size then. */
+.app-shell:has(.game-layout[data-strip]) .server-notice {
+  display: none;
 }
 
 /*
@@ -131,7 +147,8 @@ body {
  */
 .game-layout {
   display: grid;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   gap: 0.75rem;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
